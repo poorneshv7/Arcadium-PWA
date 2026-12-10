@@ -142,6 +142,9 @@ def delete_game(game_id, database_path=None):
         ).fetchone()["count"]
         if related:
             return -related
+        exists = connection.execute("SELECT 1 FROM games WHERE game_id=?", (game_id,)).fetchone()
+        if not exists:
+            return None
         return connection.execute("DELETE FROM games WHERE game_id=?", (game_id,)).rowcount
 
 

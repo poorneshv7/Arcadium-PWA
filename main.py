@@ -14,6 +14,8 @@ app.config["SECRET_KEY"] = os.environ.get("ARCADIUM_SECRET_KEY", "arcadium-devel
 
 STATUSES = ("Backlog", "Playing", "Completed", "Abandoned", "Wishlist")
 APPROVED_COVERS = ("/static/images/placeholder.svg",)
+RARITIES = ("Common", "Uncommon", "Rare", "Epic", "Legendary", "Unique", "Unclassified")
+APPROVED_ITEM_IMAGES = ("/static/images/items/placeholder.svg",)
 
 
 @app.before_request
@@ -98,6 +100,70 @@ def validate_game(form):
     return errors, values
 
 
+def validate_item(form):
+    errors = {}
+    name = (form.get("name") or "").strip()
+    game_id = parse_optional_integer(form.get("game_id"))
+    category_id = parse_optional_integer(form.get("category_id"))
+    rarity = form.get("rarity") or "Unclassified"
+    description = (form.get("description") or "").strip() or None
+    acquisition_notes = (form.get("acquisition_notes") or "").strip() or None
+    owned = parse_optional_integer(form.get("quantity_owned"))
+    target = parse_optional_integer(form.get("target_quantity"))
+    image_path = form.get("image_path") or "/static/images/items/placeholder.svg"
+    favourite = 1 if form.get("is_favourite") else 0
+    notes = (form.get("notes") or "").strip() or None
+
+    if not name or len(name) > 150:
+        errors["name"] = "Enter an item name of 150 characters or fewer."
+    if game_id is None:
+        errors["game_id"] = "Choose a valid game."
+    if category_id is None:
+        errors["category_id"] = "Choose a valid category."
+    if rarity not in RARITIES:
+        errors["rarity"] = "Choose a valid rarity."
+    if description and len(description) > 2000:
+        errors["description"] = "Description must be 2,000 characters or fewer."
+    if acquisition_notes and len(acquisition_notes) > 2000:
+        errors["acquisition_notes"] = "Acquisition notes must be 2,000 characters or fewer."
+    if notes and len(notes) > 3000:
+        errors["notes"] = "Personal notes must be 3,000 characters or fewer."
+    owned = 0 if owned is None else owned
+    target = 1 if target is None else target
+    if owned < 0:
+        errors["quantity_owned"] = "Owned quantity cannot be negative."
+    if target <= 0:
+        errors["target_quantity"] = "Target quantity must be positive."
+    if image_path not in APPROVED_ITEM_IMAGES:
+        errors["image_path"] = "Choose an approved local item image."
+
+    if game_id is not None and not db.get_game(game_id):
+        errors["game_id"] = "Choose a valid game."
+    valid_categories = {str(row["category_id"]) for row in db.get_item_categories()}
+    if category_id is not None and str(category_id) not in valid_categories:
+        errors["category_id"] = "Choose a valid category."
+
+    attribute_names = form.getlist("attribute_name")
+    attribute_values = form.getlist("attribute_value")
+    attribute_units = form.getlist("attribute_unit")
+    attributes = []
+    for index in range(max(len(attribute_names), len(attribute_values), len(attribute_units))):
+        attr_name = attribute_names[index].strip() if index < len(attribute_names) else ""
+        attr_value = attribute_values[index].strip() if index < len(attribute_values) else ""
+        attr_unit = attribute_units[index].strip() if index < len(attribute_units) else ""
+        if attr_name or attr_value:
+            if not attr_name or not attr_value:
+                errors["attributes"] = "Give every attribute a name and value."
+            elif len(attr_name) > 100 or len(attr_value) > 300 or len(attr_unit) > 50:
+                errors["attributes"] = "Attribute names, values and units are too long."
+            else:
+                attributes.append((attr_name, attr_value, attr_unit))
+
+    values = (game_id, name, category_id, rarity, description, acquisition_notes,
+              owned, target, image_path, favourite, notes)
+    return errors, values, attributes
+
+
 @app.route("/")
 def index():
     dashboard = db.get_dashboard()
@@ -179,7 +245,8 @@ def game_detail(game_id):
     game = db.get_game(game_id)
     if not game:
         abort(404)
-    return render_template("game_detail.html", game=game)
+    collection = db.get_game_collection(game_id)
+    return render_template("game_detail.html", game=game, collection=collection)
 
 
 @app.route("/games/<int:game_id>/edit", methods=["GET", "POST"])
@@ -217,8 +284,12 @@ def game_edit(game_id):
 
 @app.route("/games/<int:game_id>/delete", methods=["POST"])
 def game_delete(game_id):
-    if not db.delete_game(game_id):
+    result = db.delete_game(game_id)
+    if result is None:
         abort(404)
+    if result < 0:
+        flash("Delete the game’s associated items first. The game was not deleted.", "error")
+        return redirect(url_for("game_detail", game_id=game_id))
     flash("Game removed from your library.", "success")
     return redirect(url_for("library"))
 
@@ -231,6 +302,177 @@ def game_favourite(game_id):
     flash("Added to favourites." if result else "Removed from favourites.", "success")
     next_url = request.form.get("next") or url_for("game_detail", game_id=game_id)
     return redirect(next_url)
+
+
+@app.route("/items")
+def items():
+    search = (request.args.get("q") or "").strip()
+    try:
+        game_id = int(request.args.get("game")) if request.args.get("game") else None
+    except ValueError:
+        game_id = None
+    try:
+        category_id = int(request.args.get("category")) if request.args.get("category") else None
+    except ValueError:
+        category_id = None
+    rarity = request.args.get("rarity") or ""
+    if rarity not in ("", *RARITIES):
+        rarity = ""
+    status = request.args.get("status") or ""
+    if status not in ("", "Missing", "Collected", "Target reached"):
+        status = ""
+    favourites = request.args.get("favourites") == "1"
+    sort = request.args.get("sort") or "name-asc"
+    if sort not in db.ITEM_SORT_OPTIONS:
+        sort = "name-asc"
+    catalogue = db.list_items(
+        search=search, game_id=game_id, category_id=category_id,
+        rarity=rarity, status=status, favourites=favourites, sort=sort,
+    )
+    return render_template(
+        "items.html", items=catalogue, games=db.list_games(sort="title-asc"),
+        categories=db.get_item_categories(), rarities=RARITIES,
+        statuses=("Missing", "Collected", "Target reached"),
+        sort_options=db.ITEM_SORT_OPTIONS,
+        selected={"q": search, "game": game_id, "category": category_id,
+                  "rarity": rarity, "status": status, "favourites": favourites, "sort": sort},
+    )
+
+
+@app.route("/items/new", methods=["GET", "POST"])
+def item_new():
+    preselected_game = parse_optional_integer(request.args.get("game"))
+    if request.method == "POST":
+        errors, values, attributes = validate_item(request.form)
+        if errors:
+            return render_template(
+                "item_form.html", item=request.form, attributes=request.form.getlist("attribute_name"),
+                attribute_values=request.form.getlist("attribute_value"),
+                attribute_units=request.form.getlist("attribute_unit"),
+                games=db.list_games(sort="title-asc"), categories=db.get_item_categories(),
+                rarities=RARITIES, errors=errors, form_action=url_for("item_new"),
+            ), 400
+        try:
+            item_id = db.create_item(values, attributes)
+        except sqlite3.IntegrityError:
+            flash("This item name is already used for the selected game.", "error")
+            return render_template(
+                "item_form.html", item=request.form, attributes=request.form.getlist("attribute_name"),
+                attribute_values=request.form.getlist("attribute_value"),
+                attribute_units=request.form.getlist("attribute_unit"),
+                games=db.list_games(sort="title-asc"), categories=db.get_item_categories(),
+                rarities=RARITIES, errors={"name": "Duplicate item name for this game."},
+                form_action=url_for("item_new"),
+            ), 400
+        flash("Item added to the collection.", "success")
+        return redirect(url_for("item_detail", item_id=item_id))
+
+    item = None
+    if preselected_game:
+        item = {"game_id": preselected_game}
+    return render_template(
+        "item_form.html", item=item, attributes=[], attribute_values=[],
+        attribute_units=[], games=db.list_games(sort="title-asc"),
+        categories=db.get_item_categories(), rarities=RARITIES,
+        errors={}, form_action=url_for("item_new"),
+    )
+
+
+@app.route("/items/<int:item_id>")
+def item_detail(item_id):
+    item, attributes = db.get_item(item_id)
+    if not item:
+        abort(404)
+    return render_template(
+        "item_detail.html", item=item, attributes=attributes,
+        status=db.collection_status(item),
+    )
+
+
+@app.route("/items/<int:item_id>/edit", methods=["GET", "POST"])
+def item_edit(item_id):
+    item, attributes = db.get_item(item_id)
+    if not item:
+        abort(404)
+    if request.method == "POST":
+        errors, values, submitted_attributes = validate_item(request.form)
+        if errors:
+            return render_template(
+                "item_form.html", item=request.form,
+                attributes=request.form.getlist("attribute_name"),
+                attribute_values=request.form.getlist("attribute_value"),
+                attribute_units=request.form.getlist("attribute_unit"),
+                games=db.list_games(sort="title-asc"), categories=db.get_item_categories(),
+                rarities=RARITIES, errors=errors,
+                form_action=url_for("item_edit", item_id=item_id),
+            ), 400
+        try:
+            db.update_item(item_id, values, submitted_attributes)
+        except sqlite3.IntegrityError:
+            flash("This item name is already used for the selected game.", "error")
+            return redirect(url_for("item_edit", item_id=item_id))
+        flash("Item details updated.", "success")
+        return redirect(url_for("item_detail", item_id=item_id))
+
+    return render_template(
+        "item_form.html", item=item,
+        attributes=[attribute["attribute_name"] for attribute in attributes],
+        attribute_values=[attribute["attribute_value"] for attribute in attributes],
+        attribute_units=[attribute["unit"] or "" for attribute in attributes],
+        games=db.list_games(sort="title-asc"), categories=db.get_item_categories(),
+        rarities=RARITIES, errors={}, form_action=url_for("item_edit", item_id=item_id),
+    )
+
+
+@app.route("/items/<int:item_id>/delete", methods=["POST"])
+def item_delete(item_id):
+    if not db.delete_item(item_id):
+        abort(404)
+    flash("Item removed from the collection.", "success")
+    return redirect(url_for("items"))
+
+
+@app.route("/items/<int:item_id>/favourite", methods=["POST"])
+def item_favourite(item_id):
+    result = db.toggle_item_favourite(item_id)
+    if result is None:
+        abort(404)
+    flash("Added to favourites." if result else "Removed from favourites.", "success")
+    return redirect(request.form.get("next") or url_for("item_detail", item_id=item_id))
+
+
+@app.route("/items/<int:item_id>/quantity", methods=["POST"])
+def item_quantity(item_id):
+    quantity = parse_optional_integer(request.form.get("quantity"))
+    collected = request.form.get("collected")
+    result = db.update_item_quantity(
+        item_id,
+        quantity=quantity,
+        collected=True if collected == "1" else (False if collected == "0" else None),
+    )
+    if result is None:
+        abort(404)
+    flash("Collection quantity updated.", "success")
+    return redirect(request.form.get("next") or url_for("item_detail", item_id=item_id))
+
+
+@app.route("/items/compare")
+def item_compare():
+    ids = request.args.getlist("items")
+    selected = []
+    game_id = None
+    for raw_id in ids[:3]:
+        try:
+            item_id = int(raw_id)
+        except ValueError:
+            continue
+        item, attributes = db.get_item(item_id)
+        if item:
+            if game_id is None:
+                game_id = item["game_id"]
+            if item["game_id"] == game_id:
+                selected.append({"item": item, "attributes": attributes})
+    return render_template("item_compare.html", selected=selected)
 
 
 @app.route("/offline")
