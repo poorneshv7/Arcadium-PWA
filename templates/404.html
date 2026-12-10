@@ -1,0 +1,5 @@
+{% extends "layout.html" %}
+{% block title %}{{ title or 'Page not found' }} | Arcadium{% endblock %}
+{% block content %}
+<div class="empty-state"><p class="eyebrow">Error</p><h1>{{ title or 'Page not found' }}</h1><p>{{ message or 'The requested page or game could not be found.' }}</p><a class="button button--primary" href="{{ url_for('library') }}">Return to library</a></div>
+{% endblock %}

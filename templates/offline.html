@@ -1,0 +1,10 @@
+{% extends "layout.html" %}
+{% block title %}Offline | Arcadium{% endblock %}
+{% block content %}
+<div class="empty-state offline-state">
+  <p class="eyebrow">Connection unavailable</p>
+  <h1>You are offline</h1>
+  <p>Previously cached catalogue pages may still be available. Flask and SQLite are not running in your browser, so changes cannot be saved until you reconnect.</p>
+  <a class="button button--primary" href="{{ url_for('library') }}">Open cached library</a>
+</div>
+{% endblock %}

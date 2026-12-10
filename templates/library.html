@@ -1,0 +1,39 @@
+{% extends "layout.html" %}
+{% block title %}Game Library | Arcadium{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div><p class="eyebrow">Catalogue</p><h1>{% if selected.favourites %}Favourites{% else %}Game Library{% endif %}</h1></div>
+  <a class="button button--primary" href="{{ url_for('game_new') }}">Add Game</a>
+</div>
+
+<form class="filter-bar" method="get" action="{{ url_for('library') }}">
+  <div class="field field--search">
+    <label for="q">Search</label>
+    <input id="q" name="q" type="search" value="{{ selected.q }}" placeholder="Title, developer or description">
+  </div>
+  <div class="field"><label for="genre">Genre</label><select id="genre" name="genre"><option value="">All genres</option>{% for genre in genres %}<option value="{{ genre.genre_id }}" {% if selected.genre == genre.genre_id %}selected{% endif %}>{{ genre.name }}</option>{% endfor %}</select></div>
+  <div class="field"><label for="platform">Platform</label><select id="platform" name="platform"><option value="">All platforms</option>{% for platform in platforms %}<option value="{{ platform.platform_id }}" {% if selected.platform == platform.platform_id %}selected{% endif %}>{{ platform.name }}</option>{% endfor %}</select></div>
+  <div class="field"><label for="status">Status</label><select id="status" name="status"><option value="">All statuses</option>{% for status in statuses %}<option value="{{ status }}" {% if selected.status == status %}selected{% endif %}>{{ status }}</option>{% endfor %}</select></div>
+  <div class="field"><label for="rating">Rating</label><select id="rating" name="rating"><option value="">Any rating</option>{% for rating in range(1,11) %}<option value="{{ rating }}" {% if selected.rating == rating %}selected{% endif %}>{{ rating }}+</option>{% endfor %}</select></div>
+  <div class="field"><label for="sort">Sort</label><select id="sort" name="sort">{% for value, option in sort_options.items() %}<option value="{{ value }}" {% if selected.sort == value %}selected{% endif %}>{{ option[1] }}</option>{% endfor %}</select></div>
+  {% if selected.favourites %}<input type="hidden" name="favourites" value="1">{% endif %}
+  <button class="button" type="submit">Apply</button>
+  <a class="button button--text" href="{{ url_for('library') }}">Clear filters</a>
+</form>
+
+<div class="results-toolbar">
+  <p><strong>{{ games|length }}</strong> matching {{ 'game' if games|length == 1 else 'games' }}</p>
+  <button class="view-toggle" id="view-toggle" type="button" aria-pressed="false">List view</button>
+</div>
+
+{% if games %}
+<div class="game-grid" id="game-grid">
+  {% for game in games %}{% include "partials/game_card.html" %}{% endfor %}
+</div>
+{% else %}
+<div class="empty-state">
+  <h2>No games match these filters</h2>
+  <p>Try clearing a filter or <a href="{{ url_for('game_new') }}">add a new game</a>.</p>
+</div>
+{% endif %}
+{% endblock %}

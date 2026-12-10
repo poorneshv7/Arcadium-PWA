@@ -1,0 +1,36 @@
+{% extends "layout.html" %}
+{% block title %}{{ game.title }} | Arcadium{% endblock %}
+{% block content %}
+<div class="detail-layout">
+  <aside class="detail-cover">
+    <img src="{{ game.cover_image or url_for('static', filename='images/placeholder.svg') }}" alt="Cover art for {{ game.title }}">
+  </aside>
+  <article class="detail-content">
+    <p class="eyebrow">{{ game.genre_name }} · {{ game.platform_name }}</p>
+    <h1>{{ game.title }}</h1>
+    <div class="detail-actions">
+      <a class="button button--primary" href="{{ url_for('game_edit', game_id=game.game_id) }}">Edit game</a>
+      <form method="post" action="{{ url_for('game_favourite', game_id=game.game_id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="next" value="{{ url_for('game_detail', game_id=game.game_id) }}">
+        <button class="button" type="submit" data-state-changing>{{ 'Remove favourite' if game.is_favourite else 'Add favourite' }}</button>
+      </form>
+      <form class="delete-form" method="post" action="{{ url_for('game_delete', game_id=game.game_id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="button button--danger" type="submit" data-confirm="Remove {{ game.title }} from your library?" data-state-changing>Delete</button>
+      </form>
+    </div>
+    {% if game.description %}<section class="detail-section"><h2>About</h2><p>{{ game.description }}</p></section>{% endif %}
+    <dl class="detail-grid">
+      <div><dt>Developer</dt><dd>{{ game.developer or 'Not recorded' }}</dd></div>
+      <div><dt>Publisher</dt><dd>{{ game.publisher or 'Not recorded' }}</dd></div>
+      <div><dt>Release year</dt><dd>{{ game.release_year or 'Not recorded' }}</dd></div>
+      <div><dt>Status</dt><dd>{{ game.status }}</dd></div>
+      <div><dt>Rating</dt><dd>{% if game.rating %}{{ game.rating }}/10{% else %}Not rated{% endif %}</dd></div>
+      <div><dt>Playtime</dt><dd>{{ (game.playtime_minutes // 60) }}h {{ game.playtime_minutes % 60 }}m</dd></div>
+      <div><dt>Favourite</dt><dd>{{ 'Yes' if game.is_favourite else 'No' }}</dd></div>
+    </dl>
+    {% if game.review %}<section class="detail-section"><h2>Personal review</h2><p>{{ game.review }}</p></section>{% endif %}
+  </article>
+</div>
+{% endblock %}

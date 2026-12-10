@@ -1,9 +1,24 @@
-<nav>
-    <img src="static\images\logo.png" alt="VSCode Extensions site logo." />
-    <h1>VSCode Extensions</h1>
-    <ul class="topnav">
-        <li><a href="#">Home</a></li>
-        <li><a href="add.html">Add me</a></li>
-        <li><a href="about.html">About</a></li>
-    </ul>
+<aside class="sidebar" aria-label="Primary navigation">
+  <a class="brand" href="{{ url_for('index') }}" aria-label="Arcadium overview">
+    <img src="{{ url_for('static', filename='images/logo.svg') }}" alt="" width="40" height="40">
+    <span>Arcadium</span>
+  </a>
+  <nav class="side-nav">
+    <a class="{{ 'active' if request.endpoint == 'index' }}" href="{{ url_for('index') }}">Overview</a>
+    <a class="{{ 'active' if request.endpoint in ('library', 'game_detail', 'game_new', 'game_edit') }}" href="{{ url_for('library') }}">Game Library</a>
+    <a class="{{ 'active' if request.args.get('favourites') == '1' }}" href="{{ url_for('library', favourites='1') }}">Favourites</a>
+  </nav>
+  <button class="install-button" id="install-button" type="button" hidden>Install Arcadium</button>
+  <span class="connection-status" id="connection-status"><span aria-hidden="true"></span> Online</span>
+</aside>
+<header class="mobile-header">
+  <a class="brand" href="{{ url_for('index') }}">
+    <img src="{{ url_for('static', filename='images/logo.svg') }}" alt="" width="32" height="32">
+    <span>Arcadium</span>
+  </a>
+</header>
+<nav class="bottom-nav" aria-label="Mobile navigation">
+  <a class="{{ 'active' if request.endpoint == 'index' }}" href="{{ url_for('index') }}">Overview</a>
+  <a class="{{ 'active' if request.endpoint in ('library', 'game_detail', 'game_new', 'game_edit') }}" href="{{ url_for('library') }}">Library</a>
+  <a class="{{ 'active' if request.args.get('favourites') == '1' }}" href="{{ url_for('library', favourites='1') }}">Favourites</a>
 </nav>

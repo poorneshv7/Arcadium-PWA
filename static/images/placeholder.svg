@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" role="img" aria-label="Game cover placeholder">
+  <rect width="800" height="600" fill="#1C202E"/>
+  <path d="M400 125 270 445h95l35-86 35 86h95L400 125Z" fill="#C084FC" opacity=".9"/>
+  <path d="M400 300 342 445h116L400 300Z" fill="#10121B"/>
+  <circle cx="400" cy="300" r="220" fill="none" stroke="#818CF8" stroke-width="3" opacity=".25"/>
+</svg>

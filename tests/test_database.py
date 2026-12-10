@@ -1,0 +1,64 @@
+import tempfile
+from pathlib import Path
+import pytest
+import database_manager as db
+
+
+@pytest.fixture
+def test_database(tmp_path):
+    path = tmp_path / "test.db"
+    db.initialise_database(path, seed=True)
+    original = db.DATABASE_PATH
+    db.DATABASE_PATH = path
+    yield path
+    db.DATABASE_PATH = original
+
+
+def valid_game(title="Test Game"):
+    return (title, 1, 1, "Developer", "Publisher", 2024,
+            "Description", "Backlog", 8, 60, "Review",
+            "/static/images/placeholder.svg", 0)
+
+
+def test_initialisation_and_seed(test_database):
+    db.initialise_database(test_database, seed=True)
+    assert len(db.get_genres(test_database)) == 9
+    assert len(db.get_platforms(test_database)) == 4
+    assert len(db.list_games(test_database)) == 16
+
+
+def test_create_retrieve_edit_delete(test_database):
+    game_id = db.create_game(valid_game(), test_database)
+    assert db.get_game(game_id, test_database)["title"] == "Test Game"
+    values = valid_game("Updated Game")
+    assert db.update_game(game_id, values, test_database) == 1
+    assert db.get_game(game_id, test_database)["title"] == "Updated Game"
+    assert db.delete_game(game_id, test_database) == 1
+    assert db.get_game(game_id, test_database) is None
+
+
+def test_duplicate_title_and_platform(test_database):
+    db.create_game(valid_game("Duplicate"), test_database)
+    with pytest.raises(Exception):
+        db.create_game(valid_game("duplicate"), test_database)
+
+
+def test_foreign_key_constraint(test_database):
+    values = ("Invalid foreign key", 999, 999, None, None, 2024,
+              None, "Backlog", None, 0, None,
+              "/static/images/placeholder.svg", 0)
+    with pytest.raises(Exception):
+        db.create_game(values, test_database)
+
+
+def test_search_filters_sort_and_dashboard(test_database):
+    db.initialise_database(test_database, seed=True)
+    assert db.list_games(test_database, search="mine")
+    assert db.list_games(test_database, genre_id=8)
+    assert db.list_games(test_database, platform_id=1)
+    assert db.list_games(test_database, status="Playing")
+    assert db.list_games(test_database, favourites=True)
+    assert len(db.list_games(test_database, sort="rating-desc")) == 16
+    dashboard = db.get_dashboard(test_database)
+    assert dashboard["totals"]["total"] == 16
+    assert dashboard["completed_percentage"] >= 0

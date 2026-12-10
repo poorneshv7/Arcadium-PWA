@@ -1,0 +1,24 @@
+{% extends "layout.html" %}
+{% block title %}{{ 'Edit' if game and game.game_id else 'Add' }} Game | Arcadium{% endblock %}
+{% block content %}
+<div class="page-heading"><div><p class="eyebrow">Game catalogue</p><h1>{{ 'Edit game' if game and game.game_id else 'Add game' }}</h1></div></div>
+<form class="game-form" method="post" action="{{ form_action }}" novalidate>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="form-grid">
+    <div class="field field--wide"><label for="title">Title <span aria-hidden="true">*</span></label><input id="title" name="title" required maxlength="150" value="{{ game.title if game else '' }}" aria-describedby="title-error">{% if errors.title %}<small class="field-error" id="title-error">{{ errors.title }}</small>{% endif %}</div>
+    <div class="field"><label for="genre_id">Genre <span aria-hidden="true">*</span></label><select id="genre_id" name="genre_id" required>{% for genre in genres %}<option value="{{ genre.genre_id }}" {% if game and (game.genre_id|string == genre.genre_id|string) %}selected{% endif %}>{{ genre.name }}</option>{% endfor %}</select>{% if errors.genre_id %}<small class="field-error">{{ errors.genre_id }}</small>{% endif %}</div>
+    <div class="field"><label for="platform_id">Platform <span aria-hidden="true">*</span></label><select id="platform_id" name="platform_id" required>{% for platform in platforms %}<option value="{{ platform.platform_id }}" {% if game and (game.platform_id|string == platform.platform_id|string) %}selected{% endif %}>{{ platform.name }}</option>{% endfor %}</select>{% if errors.platform_id %}<small class="field-error">{{ errors.platform_id }}</small>{% endif %}</div>
+    <div class="field"><label for="developer">Developer</label><input id="developer" name="developer" maxlength="150" value="{{ game.developer if game and game.developer else '' }}">{% if errors.developer %}<small class="field-error">{{ errors.developer }}</small>{% endif %}</div>
+    <div class="field"><label for="publisher">Publisher</label><input id="publisher" name="publisher" maxlength="150" value="{{ game.publisher if game and game.publisher else '' }}">{% if errors.publisher %}<small class="field-error">{{ errors.publisher }}</small>{% endif %}</div>
+    <div class="field"><label for="release_year">Release year</label><input id="release_year" name="release_year" type="number" min="1950" max="{{ 2031 }}" value="{{ game.release_year if game and game.release_year else '' }}">{% if errors.release_year %}<small class="field-error">{{ errors.release_year }}</small>{% endif %}</div>
+    <div class="field"><label for="status">Status</label><select id="status" name="status">{% for status in statuses %}<option value="{{ status }}" {% if game and game.status == status %}selected{% elif not game and status == 'Backlog' %}selected{% endif %}>{{ status }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="rating">Personal rating</label><select id="rating" name="rating"><option value="">Not rated</option>{% for rating in range(1,11) %}<option value="{{ rating }}" {% if game and game.rating == rating %}selected{% endif %}>{{ rating }}/10</option>{% endfor %}</select>{% if errors.rating %}<small class="field-error">{{ errors.rating }}</small>{% endif %}</div>
+    <div class="field"><label for="playtime_minutes">Playtime (minutes)</label><input id="playtime_minutes" name="playtime_minutes" type="number" min="0" value="{{ game.playtime_minutes if game else 0 }}">{% if errors.playtime_minutes %}<small class="field-error">{{ errors.playtime_minutes }}</small>{% endif %}</div>
+    <div class="field field--wide"><label for="description">Description</label><textarea id="description" name="description" maxlength="2000" rows="5">{{ game.description if game and game.description else '' }}</textarea>{% if errors.description %}<small class="field-error">{{ errors.description }}</small>{% endif %}</div>
+    <div class="field field--wide"><label for="review">Personal review</label><textarea id="review" name="review" maxlength="3000" rows="4">{{ game.review if game and game.review else '' }}</textarea>{% if errors.review %}<small class="field-error">{{ errors.review }}</small>{% endif %}</div>
+    <input type="hidden" name="cover_image" value="/static/images/placeholder.svg">
+    <label class="checkbox-field field--wide"><input type="checkbox" name="is_favourite" {% if game and game.is_favourite %}checked{% endif %}> Mark as favourite</label>
+  </div>
+  <div class="form-actions"><button class="button button--primary" type="submit" data-state-changing>Save game</button>{% if game and game.game_id %}<a class="button" href="{{ url_for('game_detail', game_id=game.game_id) }}">Cancel</a>{% else %}<a class="button" href="{{ url_for('library') }}">Cancel</a>{% endif %}</div>
+</form>
+{% endblock %}

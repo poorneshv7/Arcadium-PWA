@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Arcadium logo">
+  <rect width="128" height="128" rx="24" fill="#10121B"/>
+  <defs>
+    <linearGradient id="arcadium" x1="24" y1="18" x2="104" y2="110" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#C084FC"/>
+      <stop offset="1" stop-color="#818CF8"/>
+    </linearGradient>
+  </defs>
+  <path d="M64 18 24 106h24l16-37 16 37h24L64 18Z" fill="url(#arcadium)"/>
+  <path d="M64 72 47 110h34L64 72Z" fill="#10121B"/>
+  <path d="M64 84 54 106h20L64 84Z" fill="#818CF8"/>
+</svg>
