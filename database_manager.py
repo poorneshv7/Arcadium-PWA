@@ -8,6 +8,8 @@ BASE_DIR = Path(__file__).resolve().parent
 DATABASE_PATH = BASE_DIR / "instance" / "arcadium.db"
 SCHEMA_PATH = BASE_DIR / "database" / "schema.sql"
 SEED_PATH = BASE_DIR / "database" / "seed.sql"
+ITEM_MIGRATION_PATH = BASE_DIR / "database" / "migrations" / "002_item_collections.sql"
+ITEM_SEED_PATH = BASE_DIR / "database" / "seed_items.sql"
 
 
 @contextmanager
@@ -31,6 +33,8 @@ def get_connection(database_path=None):
 def initialise_database(database_path=None, seed=False):
     with get_connection(database_path) as connection:
         connection.executescript(SCHEMA_PATH.read_text(encoding="utf-8"))
+        if ITEM_MIGRATION_PATH.exists():
+            connection.executescript(ITEM_MIGRATION_PATH.read_text(encoding="utf-8"))
         if seed:
             connection.executescript(SEED_PATH.read_text(encoding="utf-8"))
 
