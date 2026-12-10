@@ -137,6 +137,11 @@ def update_game(game_id, values, database_path=None):
 
 def delete_game(game_id, database_path=None):
     with get_connection(database_path) as connection:
+        related = connection.execute(
+            "SELECT COUNT(*) AS count FROM items WHERE game_id=?", (game_id,)
+        ).fetchone()["count"]
+        if related:
+            return -related
         return connection.execute("DELETE FROM games WHERE game_id=?", (game_id,)).rowcount
 
 
@@ -153,6 +158,205 @@ def toggle_favourite(game_id, database_path=None):
             (new_value, datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), game_id),
         )
         return new_value
+
+
+RARITIES = ("Common", "Uncommon", "Rare", "Epic", "Legendary", "Unique", "Unclassified")
+RARITY_ORDER = {name: index for index, name in enumerate(RARITIES)}
+
+ITEM_SORT_OPTIONS = {
+    "name-asc": ("i.name COLLATE NOCASE ASC", "Name ascending"),
+    "name-desc": ("i.name COLLATE NOCASE DESC", "Name descending"),
+    "rarity": ("CASE i.rarity WHEN 'Common' THEN 1 WHEN 'Uncommon' THEN 2 WHEN 'Rare' THEN 3 WHEN 'Epic' THEN 4 WHEN 'Legendary' THEN 5 WHEN 'Unique' THEN 6 ELSE 7 END ASC, i.name COLLATE NOCASE ASC", "Rarity"),
+    "quantity-desc": ("i.quantity_owned DESC, i.name COLLATE NOCASE ASC", "Quantity owned"),
+    "recent": ("i.created_at DESC, i.item_id DESC", "Recently added"),
+    "status": ("CASE WHEN i.quantity_owned >= i.target_quantity THEN 1 WHEN i.quantity_owned > 0 THEN 2 ELSE 3 END, i.name COLLATE NOCASE ASC", "Collection status"),
+}
+
+
+def get_item_categories(database_path=None):
+    with get_connection(database_path) as connection:
+        return connection.execute(
+            "SELECT category_id, name FROM item_categories ORDER BY name COLLATE NOCASE"
+        ).fetchall()
+
+
+def collection_status(item):
+    quantity = item["quantity_owned"]
+    target = item["target_quantity"]
+    if quantity <= 0:
+        return "Missing"
+    if quantity >= target:
+        return "Target reached"
+    return "Collected"
+
+
+def list_items(database_path=None, search="", game_id=None, category_id=None,
+               rarity="", status="", favourites=False, sort="name-asc"):
+    clauses = []
+    parameters = []
+    if search:
+        clauses.append("(i.name LIKE ? COLLATE NOCASE OR i.description LIKE ? COLLATE NOCASE)")
+        term = f"%{search}%"
+        parameters.extend([term, term])
+    if game_id:
+        clauses.append("i.game_id = ?")
+        parameters.append(game_id)
+    if category_id:
+        clauses.append("i.category_id = ?")
+        parameters.append(category_id)
+    if rarity:
+        clauses.append("i.rarity = ?")
+        parameters.append(rarity)
+    if favourites:
+        clauses.append("i.is_favourite = 1")
+    if status == "Missing":
+        clauses.append("i.quantity_owned = 0")
+    elif status == "Collected":
+        clauses.append("i.quantity_owned > 0 AND i.quantity_owned < i.target_quantity")
+    elif status == "Target reached":
+        clauses.append("i.quantity_owned >= i.target_quantity")
+
+    where_sql = (" WHERE " + " AND ".join(clauses)) if clauses else ""
+    order_sql = ITEM_SORT_OPTIONS.get(sort, ITEM_SORT_OPTIONS["name-asc"])[0]
+    sql = (
+        "SELECT i.*, g.title AS game_name, c.name AS category_name "
+        "FROM items i "
+        "JOIN games g ON g.game_id=i.game_id "
+        "JOIN item_categories c ON c.category_id=i.category_id"
+        f"{where_sql} ORDER BY {order_sql}"
+    )
+    with get_connection(database_path) as connection:
+        return connection.execute(sql, parameters).fetchall()
+
+
+def get_item(item_id, database_path=None):
+    with get_connection(database_path) as connection:
+        item = connection.execute(
+            "SELECT i.*, g.title AS game_name, c.name AS category_name "
+            "FROM items i JOIN games g ON g.game_id=i.game_id "
+            "JOIN item_categories c ON c.category_id=i.category_id "
+            "WHERE i.item_id=?", (item_id,)
+        ).fetchone()
+        attributes = []
+        if item:
+            attributes = connection.execute(
+                "SELECT * FROM item_attributes WHERE item_id=? "
+                "ORDER BY attribute_name COLLATE NOCASE",
+                (item_id,),
+            ).fetchall()
+        return item, attributes
+
+
+def create_item(values, attributes=None, database_path=None):
+    sql = (
+        "INSERT INTO items "
+        "(game_id, name, category_id, rarity, description, acquisition_notes, "
+        "quantity_owned, target_quantity, image_path, is_favourite, notes) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+    )
+    with get_connection(database_path) as connection:
+        cursor = connection.execute(sql, values)
+        item_id = cursor.lastrowid
+        for name, value, unit in attributes or []:
+            if name.strip():
+                connection.execute(
+                    "INSERT INTO item_attributes (item_id, attribute_name, attribute_value, unit) "
+                    "VALUES (?, ?, ?, ?)",
+                    (item_id, name.strip(), value.strip(), unit.strip() or None),
+                )
+        return item_id
+
+
+def update_item(item_id, values, attributes=None, database_path=None):
+    sql = (
+        "UPDATE items SET game_id=?, name=?, category_id=?, rarity=?, description=?, "
+        "acquisition_notes=?, quantity_owned=?, target_quantity=?, image_path=?, "
+        "is_favourite=?, notes=?, updated_at=? WHERE item_id=?"
+    )
+    with get_connection(database_path) as connection:
+        cursor = connection.execute(
+            sql,
+            (*values, datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), item_id),
+        )
+        connection.execute("DELETE FROM item_attributes WHERE item_id=?", (item_id,))
+        for name, value, unit in attributes or []:
+            if name.strip():
+                connection.execute(
+                    "INSERT INTO item_attributes (item_id, attribute_name, attribute_value, unit) "
+                    "VALUES (?, ?, ?, ?)",
+                    (item_id, name.strip(), value.strip(), unit.strip() or None),
+                )
+        return cursor.rowcount
+
+
+def delete_item(item_id, database_path=None):
+    with get_connection(database_path) as connection:
+        return connection.execute("DELETE FROM items WHERE item_id=?", (item_id,)).rowcount
+
+
+def toggle_item_favourite(item_id, database_path=None):
+    with get_connection(database_path) as connection:
+        row = connection.execute("SELECT is_favourite FROM items WHERE item_id=?", (item_id,)).fetchone()
+        if not row:
+            return None
+        new_value = 0 if row["is_favourite"] else 1
+        connection.execute(
+            "UPDATE items SET is_favourite=?, updated_at=? WHERE item_id=?",
+            (new_value, datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), item_id),
+        )
+        return new_value
+
+
+def update_item_quantity(item_id, quantity=None, collected=None, database_path=None):
+    with get_connection(database_path) as connection:
+        item = connection.execute(
+            "SELECT quantity_owned, target_quantity FROM items WHERE item_id=?", (item_id,)
+        ).fetchone()
+        if not item:
+            return None
+        if quantity is not None:
+            new_quantity = max(0, quantity)
+        elif collected is True:
+            new_quantity = max(1, item["quantity_owned"])
+        else:
+            new_quantity = 0
+        connection.execute(
+            "UPDATE items SET quantity_owned=?, updated_at=? WHERE item_id=?",
+            (new_quantity, datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), item_id),
+        )
+        return new_quantity
+
+
+def get_game_collection(game_id, database_path=None):
+    with get_connection(database_path) as connection:
+        totals = connection.execute(
+            "SELECT COUNT(*) AS total, "
+            "SUM(quantity_owned > 0) AS collected, "
+            "SUM(quantity_owned = 0) AS missing, "
+            "SUM(quantity_owned >= target_quantity) AS target_reached "
+            "FROM items WHERE game_id=?", (game_id,)
+        ).fetchone()
+        recent = connection.execute(
+            "SELECT i.*, c.name AS category_name FROM items i "
+            "JOIN item_categories c ON c.category_id=i.category_id "
+            "WHERE i.game_id=? ORDER BY i.created_at DESC, i.item_id DESC LIMIT 6",
+            (game_id,),
+        ).fetchall()
+        favourites = connection.execute(
+            "SELECT i.*, c.name AS category_name FROM items i "
+            "JOIN item_categories c ON c.category_id=i.category_id "
+            "WHERE i.game_id=? AND i.is_favourite=1 "
+            "ORDER BY i.updated_at DESC LIMIT 6",
+            (game_id,),
+        ).fetchall()
+    total = totals["total"] or 0
+    collected = totals["collected"] or 0
+    return {
+        "totals": totals,
+        "recent": recent,
+        "favourites": favourites,
+        "percentage": round(collected * 100 / total, 1) if total else 0,
+    }
 
 
 def get_dashboard(database_path=None):
@@ -193,8 +397,30 @@ def get_dashboard(database_path=None):
             "JOIN genres ge ON ge.genre_id=g.genre_id GROUP BY ge.genre_id "
             "ORDER BY count DESC, ge.name COLLATE NOCASE"
         ).fetchall()
+        item_totals = connection.execute(
+            "SELECT COUNT(*) AS total, "
+            "SUM(quantity_owned > 0) AS collected, "
+            "SUM(quantity_owned = 0) AS missing, "
+            "SUM(is_favourite=1) AS favourites "
+            "FROM items"
+        ).fetchone()
+        recent_items = connection.execute(
+            "SELECT i.*, g.title AS game_name, c.name AS category_name "
+            "FROM items i JOIN games g ON g.game_id=i.game_id "
+            "JOIN item_categories c ON c.category_id=i.category_id "
+            "ORDER BY i.created_at DESC, i.item_id DESC LIMIT 6"
+        ).fetchall()
+        item_progress = connection.execute(
+            "SELECT g.game_id, g.title, COUNT(i.item_id) AS total, "
+            "SUM(i.quantity_owned > 0) AS collected "
+            "FROM games g LEFT JOIN items i ON i.game_id=g.game_id "
+            "GROUP BY g.game_id, g.title HAVING COUNT(i.item_id)>0 "
+            "ORDER BY collected DESC, g.title COLLATE NOCASE"
+        ).fetchall()
     total = totals["total"] or 0
     completed = totals["completed"] or 0
+    item_total = item_totals["total"] or 0
+    item_collected = item_totals["collected"] or 0
     return {
         "totals": totals,
         "recent": recent,
@@ -203,4 +429,8 @@ def get_dashboard(database_path=None):
         "statuses": statuses,
         "genres": genres,
         "completed_percentage": round(completed * 100 / total, 1) if total else 0,
+        "item_totals": item_totals,
+        "recent_items": recent_items,
+        "item_progress": item_progress,
+        "item_percentage": round(item_collected * 100 / item_total, 1) if item_total else 0,
     }
