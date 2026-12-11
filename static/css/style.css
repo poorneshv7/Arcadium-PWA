@@ -520,3 +520,7 @@ body[data-interface-layout="mobile"] .offline-banner { left:0;bottom:calc(64px +
   body[data-interface-layout="desktop"] .bottom-nav { display:none!important; }
   body[data-interface-layout="desktop"] .main-content { margin-left:0;padding:16px; }
 }
+
+@media (min-width:901px) {
+  .statistics-layout { grid-template-rows:minmax(300px,auto) minmax(180px,auto); }
+}
