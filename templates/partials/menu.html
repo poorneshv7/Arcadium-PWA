@@ -10,7 +10,14 @@
     <a class="{{ 'active' if request.args.get('favourites') == '1' }}" href="{{ url_for('library', favourites='1') }}">{{ icon('heart') }} <span>Favourites</span></a>
   </nav>
   <button class="install-button" id="install-button" type="button" hidden>{{ icon('download') }} <span>Install Arcadium</span></button>
-  <span class="connection-status" id="connection-status">{{ icon('wifi') }} <span>Online</span></span>
+  <div class="sidebar-footer">
+    <span class="connection-status" id="connection-status" role="status" aria-label="Online">
+      {{ icon('wifi') }}
+    </span>
+    <a class="settings-link {{ 'active' if request.endpoint == 'settings' }}" href="{{ url_for('settings') }}" aria-label="Settings">
+      {{ icon('settings') }}
+    </a>
+  </div>
 </aside>
 <header class="mobile-header">
   <a class="brand" href="{{ url_for('index') }}">
@@ -23,4 +30,5 @@
   <a class="{{ 'active' if request.endpoint == 'index' }}" href="{{ url_for('index') }}">{{ icon('layout-dashboard') }}<span>Overview</span></a>
   <a class="{{ 'active' if request.endpoint in ('library', 'game_detail', 'game_new', 'game_edit') }}" href="{{ url_for('library') }}">{{ icon('library') }}<span>Library</span></a>
   <a class="{{ 'active' if request.args.get('favourites') == '1' }}" href="{{ url_for('library', favourites='1') }}">{{ icon('heart') }}<span>Favourites</span></a>
+  <a class="{{ 'active' if request.endpoint == 'settings' }}" href="{{ url_for('settings') }}">{{ icon('settings') }}<span>Settings</span></a>
 </nav>

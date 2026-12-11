@@ -5,7 +5,7 @@
 <header class="dashboard-header">
   <div>
     <p class="eyebrow">Today</p>
-    <h1>Welcome back, Player</h1>
+    <h1>Welcome back, {{ app_settings.display_name }}</h1>
   </div>
   <form class="quick-search" method="get" action="{{ url_for('library') }}" role="search">
     {{ icon('search') }}

@@ -1,0 +1,66 @@
+{% extends "layout.html" %}
+{% from "partials/icons.html" import icon %}
+{% block title %}Settings | Arcadium{% endblock %}
+{% block content %}
+<header class="page-heading">
+  <div><p class="eyebrow">Preferences</p><h1>Settings</h1></div>
+</header>
+
+<form class="settings-layout" method="post" action="{{ url_for('settings') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+  <section class="settings-section">
+    <div class="settings-heading">{{ icon('user') }}<div><h2>Profile</h2><p>Personalise how Arcadium addresses you.</p></div></div>
+    <div class="field">
+      <label for="display_name">Display name</label>
+      <input id="display_name" name="display_name" maxlength="40" value="{{ settings.display_name }}">
+    </div>
+  </section>
+
+  <section class="settings-section">
+    <div class="settings-heading">{{ icon('layout-dashboard') }}<div><h2>Library appearance</h2><p>Choose how catalogue content is presented.</p></div></div>
+    <div class="settings-options">
+      <label class="settings-choice">
+        <input type="radio" name="library_view" value="grid" {% if settings.library_view == 'grid' %}checked{% endif %}>
+        {{ icon('grid-2x2') }} <span>Grid view</span>
+      </label>
+      <label class="settings-choice">
+        <input type="radio" name="library_view" value="list" {% if settings.library_view == 'list' %}checked{% endif %}>
+        {{ icon('list') }} <span>List view</span>
+      </label>
+    </div>
+    <label class="checkbox-field">
+      <input type="checkbox" name="compact_cards" {% if settings.compact_cards == '1' %}checked{% endif %}>
+      Use compact game cards
+    </label>
+  </section>
+
+  <section class="settings-section">
+    <div class="settings-heading">{{ icon('accessibility') }}<div><h2>Accessibility</h2><p>Reduce interface motion and improve control usability.</p></div></div>
+    <label class="checkbox-field">
+      <input type="checkbox" name="reduce_motion" {% if settings.reduce_motion == '1' %}checked{% endif %}>
+      Reduce animations and transitions
+    </label>
+  </section>
+
+  <section class="settings-section">
+    <div class="settings-heading">{{ icon('activity') }}<div><h2>Overview</h2><p>Control information displayed on the dashboard.</p></div></div>
+    <label class="checkbox-field">
+      <input type="checkbox" name="show_recent_activity" {% if settings.show_recent_activity == '1' %}checked{% endif %}>
+      Show recent library activity
+    </label>
+  </section>
+
+  <section class="settings-section">
+    <div class="settings-heading">{{ icon('wifi') }}<div><h2>Connection and PWA</h2><p>Installation and offline cache controls.</p></div></div>
+    <div class="settings-actions">
+      <button class="button" id="settings-install" type="button" hidden>{{ icon('download') }} <span>Install Arcadium</span></button>
+      <button class="button" id="clear-pwa-cache" type="button">{{ icon('trash-2') }} <span>Clear Arcadium cache</span></button>
+    </div>
+  </section>
+
+  <div class="form-actions">
+    <button class="button button--primary" type="submit">{{ icon('save') }} <span>Save settings</span></button>
+  </div>
+</form>
+{% endblock %}

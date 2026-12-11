@@ -31,7 +31,10 @@ def ensure_csrf_token():
 
 @app.context_processor
 def template_helpers():
-    return {"csrf_token": lambda: session["csrf_token"]}
+    return {
+        "csrf_token": lambda: session["csrf_token"],
+        "app_settings": db.get_app_settings(),
+    }
 
 
 def parse_optional_integer(value):
@@ -479,6 +482,30 @@ def item_compare():
             if item["game_id"] == game_id:
                 selected.append({"item": item, "attributes": attributes})
     return render_template("item_compare.html", selected=selected)
+
+
+@app.route("/settings", methods=["GET", "POST"])
+def settings():
+    if request.method == "POST":
+        display_name = (request.form.get("display_name") or "Player").strip()
+        if len(display_name) > 40:
+            flash("Display name must be 40 characters or fewer.", "error")
+            return render_template(
+                "settings.html", settings=db.get_app_settings()
+            ), 400
+        library_view = request.form.get("library_view") or "grid"
+        if library_view not in ("grid", "list"):
+            library_view = "grid"
+        db.save_app_settings({
+            "display_name": display_name or "Player",
+            "library_view": library_view,
+            "compact_cards": "1" if request.form.get("compact_cards") else "0",
+            "reduce_motion": "1" if request.form.get("reduce_motion") else "0",
+            "show_recent_activity": "1" if request.form.get("show_recent_activity") else "0",
+        })
+        flash("Settings saved.", "success")
+        return redirect(url_for("settings"))
+    return render_template("settings.html", settings=db.get_app_settings())
 
 
 @app.route("/offline")

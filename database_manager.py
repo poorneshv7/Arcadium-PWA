@@ -10,6 +10,7 @@ SCHEMA_PATH = BASE_DIR / "database" / "schema.sql"
 SEED_PATH = BASE_DIR / "database" / "seed.sql"
 ITEM_MIGRATION_PATH = BASE_DIR / "database" / "migrations" / "002_item_collections.sql"
 ITEM_SEED_PATH = BASE_DIR / "database" / "seed_items.sql"
+SETTINGS_MIGRATION_PATH = BASE_DIR / "database" / "migrations" / "003_app_settings.sql"
 
 
 @contextmanager
@@ -35,6 +36,8 @@ def initialise_database(database_path=None, seed=False):
         connection.executescript(SCHEMA_PATH.read_text(encoding="utf-8"))
         if ITEM_MIGRATION_PATH.exists():
             connection.executescript(ITEM_MIGRATION_PATH.read_text(encoding="utf-8"))
+        if SETTINGS_MIGRATION_PATH.exists():
+            connection.executescript(SETTINGS_MIGRATION_PATH.read_text(encoding="utf-8"))
         if seed:
             connection.executescript(SEED_PATH.read_text(encoding="utf-8"))
 
@@ -51,6 +54,35 @@ def get_platforms(database_path=None):
         return connection.execute(
             "SELECT platform_id, name FROM platforms ORDER BY name COLLATE NOCASE"
         ).fetchall()
+
+
+def get_app_settings(database_path=None):
+    with get_connection(database_path) as connection:
+        rows = connection.execute("SELECT key, value FROM app_settings").fetchall()
+    settings = {
+        "display_name": "Player",
+        "library_view": "grid",
+        "compact_cards": "1",
+        "reduce_motion": "0",
+        "show_recent_activity": "1",
+    }
+    settings.update({row["key"]: row["value"] for row in rows})
+    return settings
+
+
+def save_app_settings(values, database_path=None):
+    allowed = {
+        "display_name", "library_view", "compact_cards",
+        "reduce_motion", "show_recent_activity",
+    }
+    with get_connection(database_path) as connection:
+        for key, value in values.items():
+            if key in allowed:
+                connection.execute(
+                    "INSERT INTO app_settings(key, value) VALUES (?, ?) "
+                    "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                    (key, value),
+                )
 
 
 SORT_OPTIONS = {
