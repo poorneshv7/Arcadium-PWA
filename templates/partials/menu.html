@@ -7,7 +7,6 @@
   <nav class="side-nav">
     <a class="{{ 'active' if request.endpoint == 'index' }}" href="{{ url_for('index') }}">{{ icon('layout-dashboard') }} <span>Overview</span></a>
     <a class="{{ 'active' if request.endpoint in ('library', 'game_detail', 'game_new', 'game_edit') }}" href="{{ url_for('library') }}">{{ icon('library') }} <span>Game Library</span></a>
-    <a class="{{ 'active' if request.endpoint in ('items', 'item_detail', 'item_new', 'item_edit', 'item_compare') }}" href="{{ url_for('items') }}">{{ icon('package') }} <span>Item Collections</span></a>
     <a class="{{ 'active' if request.args.get('favourites') == '1' }}" href="{{ url_for('library', favourites='1') }}">{{ icon('heart') }} <span>Favourites</span></a>
   </nav>
   <button class="install-button" id="install-button" type="button" hidden>{{ icon('download') }} <span>Install Arcadium</span></button>
@@ -23,6 +22,5 @@
 <nav class="bottom-nav" aria-label="Mobile navigation">
   <a class="{{ 'active' if request.endpoint == 'index' }}" href="{{ url_for('index') }}">{{ icon('layout-dashboard') }}<span>Overview</span></a>
   <a class="{{ 'active' if request.endpoint in ('library', 'game_detail', 'game_new', 'game_edit') }}" href="{{ url_for('library') }}">{{ icon('library') }}<span>Library</span></a>
-  <a class="{{ 'active' if request.endpoint in ('items', 'item_detail', 'item_new', 'item_edit', 'item_compare') }}" href="{{ url_for('items') }}">{{ icon('package') }}<span>Items</span></a>
   <a class="{{ 'active' if request.args.get('favourites') == '1' }}" href="{{ url_for('library', favourites='1') }}">{{ icon('heart') }}<span>Favourites</span></a>
 </nav>

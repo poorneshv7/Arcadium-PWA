@@ -2,82 +2,83 @@
 {% from "partials/icons.html" import icon %}
 {% block title %}Overview | Arcadium{% endblock %}
 {% block content %}
-<div class="page-heading">
+<header class="dashboard-header">
   <div>
-    <p class="eyebrow">Your collection</p>
-    <h1>Overview</h1>
+    <p class="eyebrow">Today</p>
+    <h1>Welcome back, Player</h1>
   </div>
-  <a class="button button--primary" href="{{ url_for('game_new') }}">Add Game</a>
-</div>
+  <form class="quick-search" method="get" action="{{ url_for('library') }}" role="search">
+    {{ icon('search') }}
+    <label class="sr-only" for="quick-search">Search games</label>
+    <input id="quick-search" name="q" type="search" placeholder="Search your library">
+  </form>
+</header>
 
-<section class="stat-grid" aria-label="Catalogue summary">
-  <article class="stat-card"><span class="stat-icon">{{ icon('library') }}</span><div><span>Total games</span><strong>{{ dashboard.totals.total or 0 }}</strong></div></article>
-  <article class="stat-card"><span class="stat-icon">{{ icon('gamepad-2') }}</span><div><span>Currently playing</span><strong>{{ dashboard.totals.playing or 0 }}</strong></div></article>
-  <article class="stat-card"><span class="stat-icon">{{ icon('circle-check') }}</span><div><span>Completed</span><strong>{{ dashboard.totals.completed or 0 }}</strong></div></article>
-  <article class="stat-card"><span class="stat-icon">{{ icon('layers') }}</span><div><span>In backlog</span><strong>{{ dashboard.totals.backlog or 0 }}</strong></div></article>
-  <article class="stat-card"><span class="stat-icon">{{ icon('heart') }}</span><div><span>Favourites</span><strong>{{ dashboard.totals.favourites or 0 }}</strong></div></article>
-  <article class="stat-card"><span class="stat-icon">{{ icon('clock') }}</span><div><span>Recorded playtime</span><strong>{{ ((dashboard.totals.playtime or 0) // 60) }}h</strong></div></article>
-  <article class="stat-card"><span class="stat-icon">{{ icon('star') }}</span><div><span>Average rating</span><strong>{{ "%.1f"|format(dashboard.totals.average_rating or 0) }}</strong></div></article>
-  <article class="stat-card"><span class="stat-icon">{{ icon('chart-pie') }}</span><div><span>Completion</span><strong>{{ dashboard.completed_percentage }}%</strong></div></article>
+<section class="summary-bar" aria-label="Library summary">
+  <a class="summary-item" href="{{ url_for('library') }}">
+    <span class="summary-icon summary-icon--library">{{ icon('library') }}</span>
+    <div><strong>{{ dashboard.totals.total or 0 }}</strong><span>Games in Library</span></div>
+  </a>
+  <a class="summary-item" href="{{ url_for('library', status='Playing') }}">
+    <span class="summary-icon summary-icon--playing">{{ icon('gamepad-2') }}</span>
+    <div><strong>{{ dashboard.totals.playing or 0 }}</strong><span>Currently Playing</span></div>
+  </a>
+  <a class="summary-item" href="{{ url_for('library') }}">
+    <span class="summary-icon summary-icon--playtime">{{ icon('clock') }}</span>
+    <div><strong>{{ ((dashboard.totals.playtime or 0) // 60) }}h</strong><span>Recorded Playtime</span></div>
+  </a>
+  <a class="summary-item" href="{{ url_for('library') }}">
+    <span class="summary-icon summary-icon--achievements">{{ icon('circle-check') }}</span>
+    <div><strong>0</strong><span>Tracked Achievements</span></div>
+  </a>
 </section>
 
-<section class="dashboard-section item-overview" aria-labelledby="item-overview-heading">
-  <div class="section-heading"><h2 id="item-overview-heading">Item Collections</h2><a href="{{ url_for('items') }}">View all items</a></div>
-  <div class="stat-grid item-stat-grid">
-    <a class="stat-card stat-card--link" href="{{ url_for('items') }}"><span class="stat-icon">{{ icon('package') }}</span><div><span>Total items</span><strong>{{ dashboard.item_totals.total or 0 }}</strong></div></a>
-    <a class="stat-card stat-card--link" href="{{ url_for('items', status='Collected') }}"><span class="stat-icon">{{ icon('circle-check') }}</span><div><span>Collected items</span><strong>{{ dashboard.item_totals.collected or 0 }}</strong></div></a>
-    <a class="stat-card stat-card--link" href="{{ url_for('items', status='Missing') }}"><span class="stat-icon">{{ icon('package-open') }}</span><div><span>Missing items</span><strong>{{ dashboard.item_totals.missing or 0 }}</strong></div></a>
-    <a class="stat-card stat-card--link" href="{{ url_for('items', favourites='1') }}"><span class="stat-icon">{{ icon('heart') }}</span><div><span>Favourite items</span><strong>{{ dashboard.item_totals.favourites or 0 }}</strong></div></a>
+<section class="dashboard-section currently-playing" aria-labelledby="playing-heading">
+  <div class="section-heading">
+    <div><p class="eyebrow">Continue playing</p><h2 id="playing-heading">Currently Playing</h2></div>
+    <a class="button button--text" href="{{ url_for('library', status='Playing') }}">View all active games</a>
   </div>
-  <div class="dashboard-columns">
-    <article>
-      <h3>Collection completion</h3>
-      <div class="progress-label"><strong>{{ dashboard.item_percentage }}%</strong><span>{{ dashboard.item_totals.collected or 0 }} of {{ dashboard.item_totals.total or 0 }} collected</span></div>
-      <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ dashboard.item_percentage }}"><span style="width: {{ dashboard.item_percentage }}%"></span></div>
+  {% if dashboard.playing %}
+  <div class="active-game-grid">
+    {% for game in dashboard.playing %}
+    <article class="active-game-card">
+      <a class="active-game-art" href="{{ url_for('game_detail', game_id=game.game_id) }}">
+        <img src="{{ game.cover_image or url_for('static', filename='images/placeholder.svg') }}" alt="{{ game.title }} cover" loading="lazy">
+        <span class="active-status">{{ icon('gamepad-2') }} Playing</span>
+      </a>
+      <div class="active-game-meta">
+        <div><h3><a href="{{ url_for('game_detail', game_id=game.game_id) }}">{{ game.title }}</a></h3><p>{{ game.platform_name }}</p></div>
+        <div class="active-progress"><span>{{ (game.playtime_minutes // 60) }}h {{ game.playtime_minutes % 60 }}m</span><span>Untracked</span></div>
+      </div>
     </article>
-    <article>
-      <h3>Progress by game</h3>
-      {% if dashboard.item_progress %}
-        <div class="bar-list">{% for progress in dashboard.item_progress %}<a href="{{ url_for('items', game=progress.game_id) }}"><span>{{ progress.title }}</span><strong>{{ progress.collected or 0 }}/{{ progress.total }}</strong></a>{% endfor %}</div>
-      {% else %}<p class="muted">No item collections yet.</p>{% endif %}
-    </article>
+    {% endfor %}
   </div>
+  {% else %}
+  <div class="empty-state"><h3>No games are currently playing</h3><p>Update a game status to begin a session.</p></div>
+  {% endif %}
 </section>
 
-<section class="dashboard-section">
-  <div class="section-heading"><h2>Recently added</h2><a href="{{ url_for('library', sort='recent') }}">View library</a></div>
-  {% if dashboard.recent %}
-    <div class="game-grid">{% for game in dashboard.recent %}{% include "partials/game_card.html" %}{% endfor %}</div>
-  {% else %}<div class="empty-state"><h3>Your library is empty</h3><p>Add a game to begin your catalogue.</p></div>{% endif %}
+<section class="dashboard-section compact-dashboard-grid">
+  <article class="activity-panel">
+    <div class="section-heading"><h2>Recent activity</h2></div>
+    {% if dashboard.recent %}
+    <div class="activity-list">
+      {% for game in dashboard.recent[:4] %}
+      <div class="activity-row">
+        <span class="activity-icon">{{ icon('library') }}</span>
+        <div><strong>{{ game.title }} added to the library</strong><small>{{ game.created_at[:10] }}</small></div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}<p class="muted">No recent activity.</p>{% endif %}
+  </article>
+  <article class="achievement-panel">
+    <div class="section-heading"><h2>Achievements</h2></div>
+    <div class="achievement-empty">
+      {{ icon('circle-check') }}
+      <div><strong>Tracking not yet configured</strong><p>Track custom objectives from game detail pages when available.</p></div>
+    </div>
+  </article>
 </section>
 
-<section class="dashboard-section dashboard-columns">
-  <article>
-    <div class="section-heading"><h2>Currently playing</h2></div>
-    {% if dashboard.playing %}
-      <div class="compact-list">{% for game in dashboard.playing %}<a href="{{ url_for('game_detail', game_id=game.game_id) }}"><span>{{ game.title }}</span><small>{{ game.platform_name }}</small></a>{% endfor %}</div>
-    {% else %}<p class="muted">No games are marked as playing.</p>{% endif %}
-  </article>
-  <article>
-    <div class="section-heading"><h2>Favourite games</h2></div>
-    {% if dashboard.favourites %}
-      <div class="compact-list">{% for game in dashboard.favourites %}<a href="{{ url_for('game_detail', game_id=game.game_id) }}"><span>{{ game.title }}</span><small>{{ game.genre_name }}</small></a>{% endfor %}</div>
-    {% else %}<p class="muted">No favourites yet.</p>{% endif %}
-  </article>
-</section>
-
-<section class="dashboard-section dashboard-columns">
-  <article>
-    <h2>Completion status</h2>
-    {% if dashboard.statuses %}
-      <div class="bar-list">{% for item in dashboard.statuses %}<div><span>{{ item.status }}</span><strong>{{ item.count }}</strong></div>{% endfor %}</div>
-    {% else %}<p class="muted">No status data yet.</p>{% endif %}
-  </article>
-  <article>
-    <h2>Genre distribution</h2>
-    {% if dashboard.genres %}
-      <div class="bar-list">{% for item in dashboard.genres %}<div><span>{{ item.name }}</span><strong>{{ item.count }}</strong></div>{% endfor %}</div>
-    {% else %}<p class="muted">No genre data yet.</p>{% endif %}
-  </article>
-</section>
 {% endblock %}
