@@ -26,7 +26,7 @@ def valid_item(name="Test Item"):
 
 
 def test_item_migration_preserves_games(item_database):
-    assert len(db.list_games(item_database)) == 16
+    assert len(db.list_games(item_database)) == 20
     assert len(db.list_items(item_database)) == 32
 
 

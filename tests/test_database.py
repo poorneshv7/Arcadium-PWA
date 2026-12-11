@@ -24,7 +24,7 @@ def test_initialisation_and_seed(test_database):
     db.initialise_database(test_database, seed=True)
     assert len(db.get_genres(test_database)) == 9
     assert len(db.get_platforms(test_database)) == 4
-    assert len(db.list_games(test_database)) == 16
+    assert len(db.list_games(test_database)) == 20
 
 
 def test_create_retrieve_edit_delete(test_database):
@@ -58,7 +58,7 @@ def test_search_filters_sort_and_dashboard(test_database):
     assert db.list_games(test_database, platform_id=1)
     assert db.list_games(test_database, status="Playing")
     assert db.list_games(test_database, favourites=True)
-    assert len(db.list_games(test_database, sort="rating-desc")) == 16
+    assert len(db.list_games(test_database, sort="rating-desc")) == 20
     dashboard = db.get_dashboard(test_database)
-    assert dashboard["totals"]["total"] == 16
+    assert dashboard["totals"]["total"] == 20
     assert dashboard["completed_percentage"] >= 0
