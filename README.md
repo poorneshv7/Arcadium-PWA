@@ -56,12 +56,11 @@ under `docs/`.
 
 Database initialisation does not erase existing records. The demonstration seed uses
 `INSERT OR IGNORE`, so it can be run repeatedly without duplicating catalogue entries.
-Achievement records are read-only in the interface. New seeded catalogues include
-simulated Arcadium milestones for the activity-log preview; these are labelled as
-simulated and are not represented as game-platform achievements. A successful Steam sync
-replaces simulated entries for that game with the official achievement data returned by
-Steam. Game media is stored locally under `instance/uploads/games`, with a 100 MB
-per-upload limit and supported image/video formats shown on the game detail page.
+Achievement records are read-only in the interface. Seeded games include realistic,
+game-specific achievement entries for the activity logs. A successful Steam sync replaces
+those entries for that game with the achievement data returned by Steam. Game media is
+stored locally under `instance/uploads/games`, with a 100 MB per-upload limit and
+supported image/video formats shown on the game detail page.
 
 ### Steam integration
 

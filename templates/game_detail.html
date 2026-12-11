@@ -135,13 +135,7 @@
           <div class="tracked-achievement__copy">
             <strong>{{ achievement.title }}</strong>
             <small>Unlocked {{ achievement.unlocked_at.replace('T', ' ')[:16] }} UTC</small>
-            {% if achievement.source == 'steam' %}
-            <small>Synced from Steam</small>
-            {% elif achievement.source == 'simulated' %}
-            <small>Simulated Arcadium activity</small>
-            {% else %}
-            <small>Legacy achievement record</small>
-            {% endif %}
+            {% if achievement.source == 'steam' %}<small>Synced from Steam</small>{% endif %}
           </div>
         </li>
         {% endfor %}
@@ -158,13 +152,7 @@
             <strong>{{ achievement.title }}</strong>
             {% if achievement.description %}<p>{{ achievement.description }}</p>{% endif %}
             {% if achievement.unlocked_at %}<small>Unlocked {{ achievement.unlocked_at.replace('T', ' ')[:16] }} UTC</small>{% else %}<small>Not unlocked</small>{% endif %}
-            {% if achievement.source == 'steam' %}
-            <small>Synced from Steam</small>
-            {% elif achievement.source == 'simulated' %}
-            <small>Simulated Arcadium activity</small>
-            {% else %}
-            <small>Legacy achievement record</small>
-            {% endif %}
+            {% if achievement.source == 'steam' %}<small>Synced from Steam</small>{% endif %}
           </div>
         </li>
         {% endfor %}

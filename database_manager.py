@@ -16,6 +16,7 @@ GAME_MEDIA_MIGRATION_PATH = BASE_DIR / "database" / "migrations" / "005_game_med
 REMOVE_SAMPLE_ACHIEVEMENTS_MIGRATION_PATH = BASE_DIR / "database" / "migrations" / "006_remove_sample_achievements.sql"
 STEAM_INTEGRATION_MIGRATION_PATH = BASE_DIR / "database" / "migrations" / "007_steam_integration.sql"
 GAME_PAGES_MIGRATION_PATH = BASE_DIR / "database" / "migrations" / "008_game_pages_and_achievement_activity.sql"
+REALISTIC_ACHIEVEMENT_NAMES_MIGRATION_PATH = BASE_DIR / "database" / "migrations" / "009_realistic_achievement_names.sql"
 
 STEAM_GAME_LINKS = (
     (2, "Terraria", 105600),
@@ -57,6 +58,89 @@ OFFICIAL_GAME_LINKS = (
         "Grand Theft Auto VI official page",
     ),
 )
+
+SEEDED_ACHIEVEMENT_EXAMPLES = {
+    1: (
+        ("First Night, Safe", "Build a shelter before nightfall."),
+        ("Stone Tools Ready", "Prepare a basic set of stone tools."),
+    ),
+    2: (
+        ("Through the First Night", "Make it through your first night on the surface."),
+        ("Below the Surface", "Explore underground and return with useful supplies."),
+    ),
+    6: (
+        ("Festival Arrival", "Complete an opening showcase event."),
+        ("Road Trip Ready", "Discover a new route across the festival map."),
+    ),
+    12: (
+        ("Clean Finish", "Complete a track without resetting."),
+        ("Split-Second Gain", "Improve a personal best on a familiar track."),
+    ),
+    13: (
+        ("First Delivery", "Complete a delivery and return with the cargo intact."),
+        ("Long-Haul Routine", "Finish a longer route without incident."),
+    ),
+    17: (
+        ("Welcome to the City", "Finish an early job in Night City."),
+        ("Chrome and Consequence", "Complete a mission after preparing an upgrade."),
+    ),
+    18: (
+        ("Alleys and Rooftops", "Reach a new district by exploring above street level."),
+        ("Small Clue, Big Lead", "Find a detail that moves the journey forward."),
+    ),
+    19: (
+        ("First Round Win", "Win a round in a tactical match."),
+        ("Utility Timing", "Use an ability to help secure a round."),
+    ),
+    20: (
+        ("Safe Landing", "Reach the ground and survive the opening encounter."),
+        ("Squad Follow-Through", "Stay with your squad through a fight."),
+    ),
+    21: (
+        ("Objective in Sight", "Contribute to securing an objective."),
+        ("Back in the Fight", "Rejoin the team and help win a fight."),
+    ),
+    22: (
+        ("First Team-Up", "Use a hero ability to support a teammate."),
+        ("Rivalry Turnaround", "Help your team regain control of an objective."),
+    ),
+    23: (
+        ("Mission Start", "Complete an early campaign objective."),
+        ("Clear the Route", "Secure a path through a contested area."),
+    ),
+    24: (
+        ("Awakening", "Complete an early mission and return to the Orbiter."),
+        ("Loadout Ready", "Equip a new weapon or Warframe configuration."),
+    ),
+    25: (
+        ("Grace and Guidance", "Rest at a site of grace beyond the opening area."),
+        ("A Worthy Challenge", "Defeat an optional foe after learning its pattern."),
+    ),
+    26: (
+        ("First Camp", "Return to camp after an early ride."),
+        ("A Wider Horizon", "Discover a new location while exploring."),
+    ),
+    27: (
+        ("First Move in Leonida", "Complete an early story task in Leonida."),
+        ("The City Opens Up", "Explore a new district after an early job."),
+    ),
+    28: (
+        ("First Score", "Complete an early story mission and regroup."),
+        ("Across the County", "Visit a new area of Los Santos or Blaine County."),
+    ),
+    29: (
+        ("Opening Round", "Win your first round in a match."),
+        ("Economy in Check", "Buy strategically and help secure a round."),
+    ),
+    30: (
+        ("Lane Advantage", "Earn an early lane advantage with your team."),
+        ("Fight Together", "Join a team fight and help secure an objective."),
+    ),
+    31: (
+        ("First Extraction", "Complete an objective and leave the mission safely."),
+        ("Operator Support", "Support your squad through a difficult encounter."),
+    ),
+}
 
 
 @contextmanager
@@ -113,6 +197,10 @@ def initialise_database(database_path=None, seed=False):
             "CREATE INDEX IF NOT EXISTS idx_achievements_source "
             "ON achievements(game_id, source)"
         )
+        if REALISTIC_ACHIEVEMENT_NAMES_MIGRATION_PATH.exists():
+            connection.executescript(
+                REALISTIC_ACHIEVEMENT_NAMES_MIGRATION_PATH.read_text(encoding="utf-8")
+            )
         for game_id, title, app_id in STEAM_GAME_LINKS:
             connection.execute(
                 "INSERT OR IGNORE INTO game_steam_data (game_id, app_id, store_url) "
@@ -151,10 +239,10 @@ def initialise_database(database_path=None, seed=False):
                     "SELECT game_id, ?, ? FROM games WHERE game_id=? AND title=?",
                     (external_url, link_label, game_id, title),
                 )
-        _seed_simulated_achievements(connection)
+        _seed_achievement_examples(connection)
 
 
-def _seed_simulated_achievements(connection):
+def _seed_achievement_examples(connection):
     setting = connection.execute(
         "SELECT value FROM app_settings WHERE key='achievement_samples_seeded'"
     ).fetchone()
@@ -167,27 +255,30 @@ def _seed_simulated_achievements(connection):
     now = datetime.now(timezone.utc)
     last_index = max(len(games) - 1, 1)
     for index, game in enumerate(games):
+        examples = SEEDED_ACHIEVEMENT_EXAMPLES.get(game["game_id"])
         existing = connection.execute(
             "SELECT 1 FROM achievements WHERE game_id=? LIMIT 1",
             (game["game_id"],),
         ).fetchone()
-        if existing:
+        if existing or not examples:
             continue
+        unlocked_title, unlocked_description = examples[0]
+        locked_title, locked_description = examples[1]
         connection.execute(
             "INSERT INTO achievements "
             "(game_id, title, description, is_demo, source, provider_key) "
-            "VALUES (?, ?, ?, 0, 'simulated', ?)",
+            "VALUES (?, ?, ?, 0, 'seeded', ?)",
             (
                 game["game_id"],
-                "Arcadium Milestone: First session",
-                "Simulated Arcadium activity; not supplied by the game's platform.",
-                "ARCADIUM_FIRST_SESSION",
+                unlocked_title,
+                unlocked_description,
+                "SEED_FIRST_SESSION",
             ),
         )
         achievement_id = connection.execute(
             "SELECT achievement_id FROM achievements "
             "WHERE game_id=? AND title=?",
-            (game["game_id"], "Arcadium Milestone: First session"),
+            (game["game_id"], unlocked_title),
         ).fetchone()["achievement_id"]
         hours_ago = 2 + round(index * 166 / last_index)
         unlocked_at = (now - timedelta(hours=hours_ago)).strftime(
@@ -201,12 +292,12 @@ def _seed_simulated_achievements(connection):
         connection.execute(
             "INSERT INTO achievements "
             "(game_id, title, description, is_demo, source, provider_key) "
-            "VALUES (?, ?, ?, 0, 'simulated', ?)",
+            "VALUES (?, ?, ?, 0, 'seeded', ?)",
             (
                 game["game_id"],
-                "Arcadium Milestone: Keep exploring",
-                "A simulated milestone awaiting a future platform sync.",
-                "ARCADIUM_KEEP_EXPLORING",
+                locked_title,
+                locked_description,
+                "SEED_KEEP_EXPLORING",
             ),
         )
     connection.execute(
@@ -358,7 +449,7 @@ def sync_steam_achievements(game_id, achievements, database_path=None):
     unlocked_count = 0
     with get_connection(database_path) as connection:
         connection.execute(
-            "DELETE FROM achievements WHERE game_id=? AND source='simulated'",
+            "DELETE FROM achievements WHERE game_id=? AND source='seeded'",
             (game_id,),
         )
         current_keys = {

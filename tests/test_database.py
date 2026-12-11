@@ -61,12 +61,12 @@ def test_search_filters_sort_and_dashboard(test_database):
     assert dashboard["completed_percentage"] >= 0
 
 
-def test_simulated_achievement_activity_is_seeded_once(test_database):
+def test_achievement_activity_is_seeded_once(test_database):
     dashboard = db.get_dashboard(test_database)
     assert dashboard["achievements"]["total"] == 40
     assert dashboard["achievements"]["unlocked"] == 20
     assert len(dashboard["recent_achievements"]) == 5
-    assert all(item["source"] == "simulated" for item in dashboard["recent_achievements"])
+    assert all(item["source"] == "seeded" for item in dashboard["recent_achievements"])
     assert all(game["achievement_total"] == 2 for game in dashboard["playing"])
     assert all(game["achievements_unlocked"] == 1 for game in dashboard["playing"])
 
@@ -79,4 +79,26 @@ def test_all_seeded_games_have_an_official_game_page(test_database):
     games = db.list_games(test_database)
     assert len(games) == 20
     assert all(db.get_game(game["game_id"], test_database)["external_game_url"] for game in games)
+
+
+def test_existing_seeded_achievement_titles_are_migrated(test_database):
+    with db.get_connection(test_database) as connection:
+        connection.execute(
+            "UPDATE achievements SET title='Arcadium Milestone: First session', "
+            "source='simulated', provider_key='ARCADIUM_FIRST_SESSION' "
+            "WHERE game_id=1 AND provider_key='SEED_FIRST_SESSION'"
+        )
+        connection.execute(
+            "UPDATE achievements SET title='Arcadium Milestone: Keep exploring', "
+            "source='simulated', provider_key='ARCADIUM_KEEP_EXPLORING' "
+            "WHERE game_id=1 AND provider_key='SEED_KEEP_EXPLORING'"
+        )
+    db.initialise_database(test_database)
+
+    achievements = db.get_game_achievements(1, test_database)
+    assert {item["title"] for item in achievements} == {
+        "First Night, Safe",
+        "Stone Tools Ready",
+    }
+    assert all(item["source"] == "seeded" for item in achievements)
 

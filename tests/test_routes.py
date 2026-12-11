@@ -129,8 +129,8 @@ def test_achievement_tracking_routes_and_home_progress(client):
     assert b"achievements" in homepage.data.lower()
     assert b"Untracked" not in homepage.data
     assert b"Recent achievements" in homepage.data
-    assert b"Simulated Arcadium activity" in homepage.data
-    assert b"Arcadium Milestone: First session" in homepage.data
+    assert b"Arcadium activity" not in homepage.data
+    assert b"First Night, Safe" in homepage.data
 
     token = csrf_token(client)
     game_id = 1
@@ -138,7 +138,7 @@ def test_achievement_tracking_routes_and_home_progress(client):
     assert response.status_code == 200
     assert b"Achievement tracking" in response.data
     assert b"Achievement activity log" in response.data
-    assert b"Simulated Arcadium activity" in response.data
+    assert b"Arcadium activity" not in response.data
     assert b"Add achievement" not in response.data
     assert b"Mark unlocked" not in response.data
     assert client.post(
