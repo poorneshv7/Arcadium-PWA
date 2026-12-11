@@ -86,7 +86,35 @@ The Arcadium logo and cover placeholder are original local SVG assets. PWA PNG i
 generated representations of the same original geometric logo. No external game artwork
 is hotlinked. See `docs/ASSET_ATTRIBUTION.md` for the attribution record.
 
+## Phase 2 item collections
+
+Arcadium now includes game-specific item collections:
+
+- 32 optional demonstration items
+- Item CRUD, favourites and quantity tracking
+- Search, game, category, rarity, status and favourite filters
+- Item sorting, grid/list views and two-to-three item comparison
+- Optional custom item attributes
+- Collection statistics in the dashboard and game detail pages
+- Item-related foreign-key protection
+
+Apply the migration with:
+
+```powershell
+python -c "import database_manager as db; db.initialise_database()"
+```
+
+A pre-migration copy is stored at `instance/arcadium.phase1-backup.db`.
+
+Seed optional demonstration items with:
+
+```powershell
+python -c "exec('import database_manager as db\nwith db.get_connection() as connection:\n    connection.executescript(open(\"database/seed_items.sql\", encoding=\"utf-8\").read())')"
+```
+
+Prefer the migration script pattern from `database_manager.initialise_database()`,
+which also creates the item tables on every reproducible initialisation.
+
 ## Future roadmap
 
-Phase 1 provides the game catalogue foundation. Item collections, achievements,
-completion analysis and progression analytics are intentionally outside this release.
+Achievement tracking, XP, levels and platform-wide badges remain outside Phase 2.

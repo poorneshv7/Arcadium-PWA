@@ -27,7 +27,7 @@
 <div class="results-toolbar">
   <p><strong>{{ items|length }}</strong> matching {{ 'item' if items|length == 1 else 'items' }}</p>
   <div class="toolbar-actions">
-    <button class="view-toggle" id="item-view-toggle" type="button" aria-pressed="false">{{ icon('grid-2x2') }} <span>Grid view</span></button>
+    <button class="view-toggle" id="item-view-toggle" type="button" aria-pressed="false">{{ icon('grid-2x2') }} <span>List view</span></button>
     <a class="button" href="{{ url_for('item_compare') }}" id="compare-link">{{ icon('git-compare-arrows') }} <span>Compare</span></a>
   </div>
 </div>

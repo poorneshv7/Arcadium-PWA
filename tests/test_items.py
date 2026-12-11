@@ -92,5 +92,15 @@ def test_game_delete_is_restricted_when_items_exist(item_database):
     assert db.delete_game(1, item_database) < 0
 
 
-def test_item_routes(client_fixture=None):
-    pass
+@pytest.fixture
+def item_client(item_database):
+    main.app.config.update(TESTING=True, SECRET_KEY="test-secret")
+    with main.app.test_client() as client:
+        yield client
+
+
+def test_item_routes(item_client):
+    assert item_client.get("/items").status_code == 200
+    assert item_client.get("/items/1").status_code == 200
+    assert item_client.get("/items/1/edit").status_code == 200
+    assert item_client.get("/items/compare?items=1&items=2").status_code == 200

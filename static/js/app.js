@@ -74,11 +74,12 @@ if (itemViewToggle && itemGrid) {
   if (preference === "list") {
     itemGrid.classList.add("list-view");
     itemViewToggle.setAttribute("aria-pressed", "true");
+    itemViewToggle.querySelector("span").textContent = "Grid view";
   }
   itemViewToggle.addEventListener("click", () => {
     const isList = itemGrid.classList.toggle("list-view");
     itemViewToggle.setAttribute("aria-pressed", String(isList));
-    itemViewToggle.querySelector("span").textContent = isList ? "Grid view" : "Grid view";
+    itemViewToggle.querySelector("span").textContent = isList ? "Grid view" : "List view";
     localStorage.setItem("arcadium-item-view", isList ? "list" : "grid");
   });
 }
