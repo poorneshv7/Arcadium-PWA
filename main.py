@@ -415,6 +415,9 @@ def library():
             "q": search, "genre": genre_id, "platform": platform_id, "status": status,
             "rating": rating, "favourites": favourites, "sort": sort,
         },
+        active_filter_count=sum(
+            bool(value) for value in (search, genre_id, platform_id, status, rating)
+        ),
     )
 
 

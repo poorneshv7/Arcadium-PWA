@@ -18,6 +18,7 @@ STEAM_INTEGRATION_MIGRATION_PATH = BASE_DIR / "database" / "migrations" / "007_s
 GAME_PAGES_MIGRATION_PATH = BASE_DIR / "database" / "migrations" / "008_game_pages_and_achievement_activity.sql"
 REALISTIC_ACHIEVEMENT_NAMES_MIGRATION_PATH = BASE_DIR / "database" / "migrations" / "009_realistic_achievement_names.sql"
 FRIENDS_AND_PLAY_SESSIONS_MIGRATION_PATH = BASE_DIR / "database" / "migrations" / "010_friends_and_play_sessions.sql"
+FRIEND_GAMES_MIGRATION_PATH = BASE_DIR / "database" / "migrations" / "011_friend_games.sql"
 
 STEAM_GAME_LINKS = (
     (2, "Terraria", 105600),
@@ -345,6 +346,18 @@ def initialise_database(database_path=None, seed=False):
             connection.executescript(
                 FRIENDS_AND_PLAY_SESSIONS_MIGRATION_PATH.read_text(encoding="utf-8")
             )
+        if FRIEND_GAMES_MIGRATION_PATH.exists():
+            connection.executescript(
+                FRIEND_GAMES_MIGRATION_PATH.read_text(encoding="utf-8")
+            )
+        friend_columns = {
+            row["name"] for row in connection.execute("PRAGMA table_info(friends)")
+        }
+        if "is_sample" not in friend_columns:
+            connection.execute(
+                "ALTER TABLE friends ADD COLUMN is_sample "
+                "INTEGER NOT NULL DEFAULT 0 CHECK(is_sample IN (0, 1))"
+            )
         for game_id, title, app_id in STEAM_GAME_LINKS:
             connection.execute(
                 "INSERT OR IGNORE INTO game_steam_data (game_id, app_id, store_url) "
@@ -388,6 +401,39 @@ def initialise_database(database_path=None, seed=False):
                     (external_url, link_label, game_id, title),
                 )
         _seed_achievement_examples(connection)
+        _seed_sample_friends(connection)
+
+
+def _seed_sample_friends(connection):
+    setting = connection.execute(
+        "SELECT value FROM app_settings WHERE key='sample_friends_seeded'"
+    ).fetchone()
+    if setting and setting["value"] == "1":
+        return
+
+    friend_count = connection.execute(
+        "SELECT COUNT(*) AS count FROM friends"
+    ).fetchone()["count"]
+    if friend_count == 0:
+        profiles = (
+            ("Avery", 38, 11240, ("Elden Ring", "Apex Legends", "Terraria", "Stray")),
+            ("Jordan", 31, 8460, ("Minecraft", "Forza Horizon 5", "Valorant")),
+            ("Morgan", 25, 6720, ("Cyberpunk 2077", "Overwatch", "Trackmania", "Dota 2")),
+        )
+        for display_name, achievements, playtime, games in profiles:
+            cursor = connection.execute(
+                "INSERT INTO friends(display_name, achievement_count, "
+                "playtime_minutes, is_sample) VALUES (?, ?, ?, 1)",
+                (display_name, achievements, playtime),
+            )
+            connection.executemany(
+                "INSERT INTO friend_games(friend_id, game_title) VALUES (?, ?)",
+                ((cursor.lastrowid, game) for game in games),
+            )
+    connection.execute(
+        "INSERT INTO app_settings(key, value) VALUES ('sample_friends_seeded', '1') "
+        "ON CONFLICT(key) DO UPDATE SET value=excluded.value"
+    )
 
 
 def _seed_achievement_examples(connection):
@@ -544,8 +590,11 @@ def delete_friend(friend_id, database_path=None):
 def get_friends(database_path=None):
     with get_connection(database_path) as connection:
         return connection.execute(
-            "SELECT friend_id, display_name, achievement_count, playtime_minutes "
-            "FROM friends ORDER BY display_name COLLATE NOCASE"
+            "SELECT f.friend_id, f.display_name, f.achievement_count, "
+            "f.playtime_minutes, f.is_sample, "
+            "COALESCE((SELECT group_concat(game_title, ' · ') FROM friend_games "
+            "WHERE friend_id=f.friend_id), '') AS games "
+            "FROM friends f ORDER BY f.display_name COLLATE NOCASE"
         ).fetchall()
 
 
@@ -560,14 +609,19 @@ def get_leaderboard(metric="achievements", database_path=None):
             "(SELECT COUNT(*) FROM achievement_unlocks) AS achievement_count"
         ).fetchone()
         friends = connection.execute(
-            "SELECT friend_id, display_name, achievement_count, playtime_minutes "
-            "FROM friends"
+            "SELECT f.friend_id, f.display_name, f.achievement_count, "
+            "f.playtime_minutes, f.is_sample, "
+            "COALESCE((SELECT group_concat(game_title, ' · ') FROM friend_games "
+            "WHERE friend_id=f.friend_id), '') AS games "
+            "FROM friends f"
         ).fetchall()
     entries = [{
         "friend_id": None,
         "display_name": player["display_name"],
         "achievement_count": player["achievement_count"],
         "playtime_minutes": player["playtime_minutes"],
+        "games": "",
+        "is_sample": False,
         "is_player": True,
     }]
     entries.extend(
@@ -576,6 +630,8 @@ def get_leaderboard(metric="achievements", database_path=None):
             "display_name": friend["display_name"],
             "achievement_count": friend["achievement_count"],
             "playtime_minutes": friend["playtime_minutes"],
+            "games": friend["games"],
+            "is_sample": bool(friend["is_sample"]),
             "is_player": False,
         }
         for friend in friends
@@ -703,6 +759,7 @@ def export_data(database_path=None):
         "achievement_unlocks",
         "game_media",
         "friends",
+        "friend_games",
         "play_sessions",
         "app_settings",
     )
@@ -887,7 +944,7 @@ def get_game_achievements(game_id, database_path=None):
 
 def _arcadium_progress_rows(connection, game_id=None):
     sql = (
-        "SELECT g.game_id, g.title AS game_title, g.playtime_minutes, "
+        "SELECT g.game_id, g.title AS game_title, g.cover_image, g.playtime_minutes, "
         "(SELECT COUNT(*) FROM achievements a WHERE a.game_id=g.game_id) "
         "AS achievement_total, "
         "(SELECT COUNT(*) FROM achievement_unlocks u "
@@ -951,8 +1008,8 @@ def get_game_arcadium_achievements(game_id, database_path=None):
 def get_earned_achievements_by_game(database_path=None):
     with get_connection(database_path) as connection:
         game_achievements = connection.execute(
-            "SELECT g.game_id, g.title AS game_title, a.title, a.description, "
-            "a.source, u.unlocked_at FROM achievement_unlocks u "
+            "SELECT g.game_id, g.title AS game_title, g.cover_image AS game_cover, "
+            "a.title, a.description, a.source, u.unlocked_at FROM achievement_unlocks u "
             "JOIN achievements a ON a.achievement_id=u.achievement_id "
             "JOIN games g ON g.game_id=a.game_id "
             "ORDER BY g.title COLLATE NOCASE, u.unlocked_at DESC, "
@@ -967,6 +1024,7 @@ def get_earned_achievements_by_game(database_path=None):
             {
                 "game_id": achievement["game_id"],
                 "game_title": achievement["game_title"],
+                "game_cover": achievement["game_cover"],
                 "game_achievements": [],
                 "arcadium_achievements": [],
             },
@@ -984,6 +1042,7 @@ def get_earned_achievements_by_game(database_path=None):
             {
                 "game_id": progress["game_id"],
                 "game_title": progress["game_title"],
+                "game_cover": progress["cover_image"],
                 "game_achievements": [],
                 "arcadium_achievements": [],
             },

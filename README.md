@@ -95,9 +95,11 @@ unavailable rather than receiving invented records.
 
 ### Friends, statistics and data
 
-The leaderboard calculates your totals from your tracked library. Friend names and
-achievement/playtime totals are entered and stored locally; Arcadium does not create
-accounts or sync these profiles with other people. Statistics use the playtime totals
+The leaderboard calculates your totals from your tracked library. A new local
+database starts with three fictional sample friend profiles, including sample game
+lists and totals, which you can edit or remove. Friend names and
+achievement/playtime totals are stored locally; Arcadium does not create accounts or
+sync these profiles with other people. Statistics use the playtime totals
 already recorded for games. The weekly chart includes only sessions entered through
 **Log play session**, so older totals are not assigned invented dates.
 

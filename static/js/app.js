@@ -144,8 +144,21 @@ document.querySelectorAll("img").forEach((image) => {
 
 const commandSearch = document.getElementById("command-search");
 const commandActions = Array.from(document.querySelectorAll(".command-action"));
+const commandPalette = document.querySelector(".command-palette");
+const commandSuggestions = document.getElementById("command-suggestions");
 const commandEmpty = document.getElementById("command-empty");
-if (commandSearch && commandActions.length) {
+const closeCommandSuggestions = () => {
+  if (!commandSearch || !commandSuggestions || !commandPalette) return;
+  commandSuggestions.hidden = true;
+  commandSearch.setAttribute("aria-expanded", "false");
+  commandPalette.classList.remove("is-open");
+};
+if (commandSearch && commandActions.length && commandPalette && commandSuggestions) {
+  const openCommandSuggestions = () => {
+    commandSuggestions.hidden = false;
+    commandSearch.setAttribute("aria-expanded", "true");
+    commandPalette.classList.add("is-open");
+  };
   const filterCommands = () => {
     const query = commandSearch.value.trim().toLocaleLowerCase();
     let visibleCount = 0;
@@ -158,13 +171,26 @@ if (commandSearch && commandActions.length) {
     });
     if (commandEmpty) commandEmpty.hidden = visibleCount > 0;
   };
+  commandSearch.addEventListener("focus", () => {
+    openCommandSuggestions();
+    filterCommands();
+  });
   commandSearch.addEventListener("input", filterCommands);
+  commandSearch.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      closeCommandSuggestions();
+    }
+  });
+  document.addEventListener("pointerdown", (event) => {
+    if (!commandPalette.contains(event.target)) closeCommandSuggestions();
+  });
   const clearCommandSearch = document.getElementById("clear-command-search");
   if (clearCommandSearch) {
     clearCommandSearch.addEventListener("click", () => {
       commandSearch.value = "";
       filterCommands();
-      commandSearch.focus();
+      closeCommandSuggestions();
     });
   }
 }
@@ -173,7 +199,10 @@ const playSessionDialog = document.getElementById("play-session-dialog");
 const openPlaySession = document.getElementById("open-play-session");
 const closePlaySession = document.getElementById("close-play-session");
 if (playSessionDialog && openPlaySession && closePlaySession) {
-  openPlaySession.addEventListener("click", () => playSessionDialog.showModal());
+  openPlaySession.addEventListener("click", () => {
+    playSessionDialog.showModal();
+    closeCommandSuggestions();
+  });
   closePlaySession.addEventListener("click", () => playSessionDialog.close());
 }
 

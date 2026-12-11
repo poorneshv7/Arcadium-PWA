@@ -15,12 +15,17 @@
   {% for group in achievement_groups %}
   <section class="achievement-game-group" aria-labelledby="achievement-game-{{ group.game_id }}">
     <header class="achievement-game-heading">
-      <h2 id="achievement-game-{{ group.game_id }}">
-        <a href="{{ url_for('game_detail', game_id=group.game_id) }}">{{ group.game_title }}</a>
-      </h2>
-      <span class="achievement-game-count">
-        {{ group.game_achievements|length + group.arcadium_achievements|length }} earned
-      </span>
+      <a class="achievement-game-cover" href="{{ url_for('game_detail', game_id=group.game_id) }}" tabindex="-1" aria-hidden="true">
+        <img src="{{ group.game_cover }}" alt="" loading="lazy">
+      </a>
+      <div class="achievement-game-info">
+        <h2 id="achievement-game-{{ group.game_id }}">
+          <a href="{{ url_for('game_detail', game_id=group.game_id) }}">{{ group.game_title }}</a>
+        </h2>
+        <span class="achievement-game-count">
+          {{ group.game_achievements|length + group.arcadium_achievements|length }} earned
+        </span>
+      </div>
     </header>
 
     {% if group.game_achievements %}

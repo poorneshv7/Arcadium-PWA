@@ -1,4 +1,4 @@
-const CACHE_NAME = "arcadium-shell-v6";
+const CACHE_NAME = "arcadium-shell-v7";
 const CORE_ASSETS = [
   "/",
   "/library",

@@ -82,6 +82,9 @@ def test_missing_game_and_invalid_csrf(client):
 def test_combined_filters_and_invalid_sort(client):
     response = client.get("/library?q=mine&genre=8&platform=1&status=Playing&sort=not-valid")
     assert response.status_code == 200
+    assert b'aria-label="4 filters applied"' in response.data
+    assert b'Clear filters' in response.data
+    assert b'<summary class="filter-menu-trigger"' in response.data
 
 
 def test_settings_page_and_save(client):
@@ -144,6 +147,7 @@ def test_leaderboard_friend_profiles_are_local_and_ranked(client):
     assert response.status_code == 200
     assert b"Local friend profiles" in response.data
     assert b"Friend totals are shared with you and stored on this device." in response.data
+    assert b"Sample profiles are fictional examples" in response.data
 
     response = client.post("/friends", data={
         "csrf_token": token,
@@ -172,7 +176,19 @@ def test_leaderboard_friend_profiles_are_local_and_ranked(client):
         f"/friends/{friend['friend_id']}/delete",
         data={"csrf_token": token},
     ).status_code == 302
-    assert db.get_friends() == []
+    assert all(profile["display_name"] != "Alex Updated" for profile in db.get_friends())
+
+
+def test_sample_friends_have_games_and_rank_above_player(client):
+    response = client.get("/leaderboard")
+    assert response.status_code == 200
+    friends = [entry for entry in db.get_leaderboard("achievements") if entry["is_sample"]]
+    assert len(friends) == 3
+    assert all(friend["games"] for friend in friends)
+    assert db.get_leaderboard("achievements")[0]["is_sample"]
+    assert db.get_leaderboard("playtime")[0]["is_sample"]
+    assert b"Sample games:" in response.data
+    assert b"Apex Legends" in response.data
 
 
 def test_statistics_play_sessions_and_pie_chart(client):
@@ -216,6 +232,7 @@ def test_data_manager_exports_json_backup(client):
     assert export["format"] == "arcadium-data-export"
     assert "games" in export["data"]
     assert "friends" in export["data"]
+    assert "friend_games" in export["data"]
     assert "play_sessions" in export["data"]
     assert "STEAM_WEB_API_KEY" not in response.data.decode()
 
@@ -233,6 +250,7 @@ def test_home_command_palette_and_play_session_form(client):
     ):
         assert action in response.data
     assert b"Search Arcadium commands" in response.data
+    assert b'id="command-suggestions" hidden' in response.data
     assert b"play-session-dialog" in response.data
 
 

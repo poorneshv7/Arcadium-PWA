@@ -1,4 +1,5 @@
 {% extends "layout.html" %}
+{% from "partials/icons.html" import icon %}
 {% block title %}Game Library | Arcadium{% endblock %}
 {% block content %}
 <div class="page-heading">
@@ -6,19 +7,33 @@
   <a class="button button--primary" href="{{ url_for('game_new') }}">Add Game</a>
 </div>
 
-<form class="filter-bar" method="get" action="{{ url_for('library') }}">
-  <div class="field field--search">
-    <label for="q">Search</label>
-    <input id="q" name="q" type="search" value="{{ selected.q }}" placeholder="Title, developer or description">
-  </div>
-  <div class="field"><label for="genre">Genre</label><select id="genre" name="genre"><option value="">All genres</option>{% for genre in genres %}<option value="{{ genre.genre_id }}" {% if selected.genre == genre.genre_id %}selected{% endif %}>{{ genre.name }}</option>{% endfor %}</select></div>
-  <div class="field"><label for="platform">Platform</label><select id="platform" name="platform"><option value="">All platforms</option>{% for platform in platforms %}<option value="{{ platform.platform_id }}" {% if selected.platform == platform.platform_id %}selected{% endif %}>{{ platform.name }}</option>{% endfor %}</select></div>
-  <div class="field"><label for="status">Status</label><select id="status" name="status"><option value="">All statuses</option>{% for status in statuses %}<option value="{{ status }}" {% if selected.status == status %}selected{% endif %}>{{ status }}</option>{% endfor %}</select></div>
-  <div class="field"><label for="rating">Rating</label><select id="rating" name="rating"><option value="">Any rating</option>{% for rating in range(1,11) %}<option value="{{ rating }}" {% if selected.rating == rating %}selected{% endif %}>{{ rating }}+</option>{% endfor %}</select></div>
-  <div class="field"><label for="sort">Sort</label><select id="sort" name="sort">{% for value, option in sort_options.items() %}<option value="{{ value }}" {% if selected.sort == value %}selected{% endif %}>{{ option[1] }}</option>{% endfor %}</select></div>
+<form class="catalogue-filter-form" method="get" action="{{ url_for('library') }}">
   {% if selected.favourites %}<input type="hidden" name="favourites" value="1">{% endif %}
-  <button class="button" type="submit">Apply</button>
-  <a class="button button--text" href="{{ url_for('library') }}">Clear filters</a>
+  <div class="catalogue-toolbar">
+    <div class="field field--search">
+      <label class="sr-only" for="q">Search games</label>
+      <input id="q" name="q" type="search" value="{{ selected.q }}" placeholder="Search games by title, developer or description">
+    </div>
+    <details class="filter-menu">
+      <summary class="filter-menu-trigger" aria-controls="catalogue-filter-panel">
+        {{ icon('sliders-horizontal') }}<span>Filters</span>
+        <span class="filter-count" aria-label="{{ active_filter_count }} filters applied">{{ active_filter_count }}</span>
+      </summary>
+      <div class="filter-menu-panel" id="catalogue-filter-panel">
+        <div class="filter-menu-fields">
+          <div class="field"><label for="genre">Genre</label><select id="genre" name="genre"><option value="">All genres</option>{% for genre in genres %}<option value="{{ genre.genre_id }}" {% if selected.genre == genre.genre_id %}selected{% endif %}>{{ genre.name }}</option>{% endfor %}</select></div>
+          <div class="field"><label for="platform">Platform</label><select id="platform" name="platform"><option value="">All platforms</option>{% for platform in platforms %}<option value="{{ platform.platform_id }}" {% if selected.platform == platform.platform_id %}selected{% endif %}>{{ platform.name }}</option>{% endfor %}</select></div>
+          <div class="field"><label for="status">Status</label><select id="status" name="status"><option value="">All statuses</option>{% for status in statuses %}<option value="{{ status }}" {% if selected.status == status %}selected{% endif %}>{{ status }}</option>{% endfor %}</select></div>
+          <div class="field"><label for="rating">Rating</label><select id="rating" name="rating"><option value="">Any rating</option>{% for rating in range(1,11) %}<option value="{{ rating }}" {% if selected.rating == rating %}selected{% endif %}>{{ rating }}+</option>{% endfor %}</select></div>
+          <div class="field"><label for="sort">Sort</label><select id="sort" name="sort">{% for value, option in sort_options.items() %}<option value="{{ value }}" {% if selected.sort == value %}selected{% endif %}>{{ option[1] }}</option>{% endfor %}</select></div>
+        </div>
+        <div class="filter-menu-actions">
+          <button class="button filter-apply" type="submit">{{ icon('check') }} Apply filters</button>
+          <a class="button button--text" href="{{ url_for('library', favourites='1') if selected.favourites else url_for('library') }}">Clear filters</a>
+        </div>
+      </div>
+    </details>
+  </div>
 </form>
 
 <div class="results-toolbar">
