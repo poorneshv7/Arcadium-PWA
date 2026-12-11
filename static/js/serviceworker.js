@@ -8,6 +8,7 @@ const CORE_ASSETS = [
   "/static/js/app.js",
   "/static/images/logo.svg",
   "/static/images/placeholder.svg",
+  "/static/icons/ui/lucide.svg",
   "/static/manifest.json"
 ];
 
