@@ -4,6 +4,7 @@ import secrets
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
+from urllib.parse import quote_plus
 from uuid import uuid4
 
 from flask import (Flask, abort, flash, redirect, render_template, request,
@@ -322,12 +323,17 @@ def game_detail(game_id):
     steam_api_key_configured = bool(
         os.environ.get("STEAM_WEB_API_KEY", "").strip()
     )
+    steam_demo_search_url = (
+        "https://store.steampowered.com/search/?category1=998&term="
+        + quote_plus(game["title"])
+    )
     return render_template(
         "game_detail.html", game=game, collection=collection,
         achievements=achievements, media=media,
         achievement_activity=achievement_activity,
         steam_id_configured=steam_id_configured,
         steam_api_key_configured=steam_api_key_configured,
+        steam_demo_search_url=steam_demo_search_url,
     )
 
 

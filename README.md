@@ -12,7 +12,7 @@ under `docs/`.
 - Attach screenshots and supported video recordings to games
 - Sync official Steam achievements and recent unlock activity for mapped games
 - Show Steam review summaries and link to official Steam demo pages when available
-- Open an official, game-specific developer page or Steam store page from each seeded game
+- Open game-specific developer/publisher websites and Steam store pages
 - Combined search, genre, platform, status and rating filters
 - Sorting and a grid/list catalogue view
 - Database-derived overview statistics

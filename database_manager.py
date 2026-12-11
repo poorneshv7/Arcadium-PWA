@@ -42,20 +42,121 @@ OFFICIAL_GAME_LINKS = (
         1,
         "Minecraft",
         "https://www.minecraft.net/en-us/store/minecraft-java-bedrock-edition-pc",
-        "Minecraft official store",
+        "Visit official game website",
     ),
-    (19, "VALORANT", "https://playvalorant.com/en-us/", "VALORANT official page"),
+    (
+        2,
+        "Terraria",
+        "https://terraria.org/",
+        "Visit official game website",
+    ),
+    (
+        6,
+        "Forza Horizon 5",
+        "https://forza.net/horizon",
+        "Visit official game website",
+    ),
+    (
+        12,
+        "Trackmania",
+        "https://www.trackmania.com/",
+        "Visit official game website",
+    ),
+    (
+        13,
+        "Euro Truck Simulator 2",
+        "https://eurotrucksimulator2.com/",
+        "Visit official game website",
+    ),
+    (
+        17,
+        "Cyberpunk 2077",
+        "https://www.cyberpunk.net/en/",
+        "Visit official game website",
+    ),
+    (
+        18,
+        "Stray",
+        "https://annapurnainteractive.com/games/stray",
+        "Visit official game website",
+    ),
+    (
+        19,
+        "VALORANT",
+        "https://playvalorant.com/en-us/",
+        "Visit official game website",
+    ),
+    (
+        20,
+        "Apex Legends",
+        "https://www.ea.com/games/apex-legends",
+        "Visit official game website",
+    ),
+    (
+        21,
+        "Overwatch",
+        "https://overwatch.blizzard.com/en-us/",
+        "Visit official game website",
+    ),
+    (
+        22,
+        "Marvel Rivals",
+        "https://www.marvelrivals.com/",
+        "Visit official game website",
+    ),
     (
         23,
         "Call of Duty: Modern Warfare",
         "https://www.callofduty.com/modernwarfare",
-        "Modern Warfare official page",
+        "Visit official game website",
+    ),
+    (
+        24,
+        "Warframe",
+        "https://www.warframe.com/",
+        "Visit official game website",
+    ),
+    (
+        25,
+        "Elden Ring",
+        "https://en.bandainamcoent.eu/elden-ring/elden-ring",
+        "Visit official game website",
+    ),
+    (
+        26,
+        "Red Dead Redemption 2",
+        "https://www.rockstargames.com/reddeadredemption2",
+        "Visit official game website",
     ),
     (
         27,
         "Grand Theft Auto VI",
         "https://www.rockstargames.com/VI",
-        "Grand Theft Auto VI official page",
+        "Visit official game website",
+    ),
+    (
+        28,
+        "Grand Theft Auto V",
+        "https://www.rockstargames.com/gta-v",
+        "Visit official game website",
+    ),
+    (
+        29,
+        "Counter-Strike 2",
+        "https://www.counter-strike.net/cs2",
+        "Visit official game website",
+    ),
+    (
+        30,
+        "Dota 2",
+        "https://www.dota2.com/home",
+        "Visit official game website",
+    ),
+    (
+        31,
+        "Rainbow Six Extraction",
+        "https://www.ubisoft.com/en-us/games/tom-clancys-rainbow-six-extraction",
+        "Visit official game website",
     ),
 )
 
@@ -214,9 +315,11 @@ def initialise_database(database_path=None, seed=False):
             )
         for game_id, title, external_url, link_label in OFFICIAL_GAME_LINKS:
             connection.execute(
-                "INSERT OR IGNORE INTO game_external_links "
+                "INSERT INTO game_external_links "
                 "(game_id, external_url, link_label) "
-                "SELECT game_id, ?, ? FROM games WHERE game_id=? AND title=?",
+                "SELECT game_id, ?, ? FROM games WHERE game_id=? AND title=? "
+                "ON CONFLICT(game_id) DO UPDATE SET "
+                "external_url=excluded.external_url, link_label=excluded.link_label",
                 (external_url, link_label, game_id, title),
             )
         if seed:
@@ -234,9 +337,11 @@ def initialise_database(database_path=None, seed=False):
                 )
             for game_id, title, external_url, link_label in OFFICIAL_GAME_LINKS:
                 connection.execute(
-                    "INSERT OR IGNORE INTO game_external_links "
+                    "INSERT INTO game_external_links "
                     "(game_id, external_url, link_label) "
-                    "SELECT game_id, ?, ? FROM games WHERE game_id=? AND title=?",
+                    "SELECT game_id, ?, ? FROM games WHERE game_id=? AND title=? "
+                    "ON CONFLICT(game_id) DO UPDATE SET "
+                    "external_url=excluded.external_url, link_label=excluded.link_label",
                     (external_url, link_label, game_id, title),
                 )
         _seed_achievement_examples(connection)
@@ -409,9 +514,8 @@ def get_game(game_id, database_path=None):
             "sd.app_id AS steam_app_id, sd.demo_app_id, sd.store_url, "
             "sd.review_total, sd.review_positive, sd.review_negative, "
             "sd.review_score, sd.review_synced_at, sd.store_synced_at, "
-            "COALESCE(sd.store_url, gl.external_url) AS external_game_url, "
-            "CASE WHEN sd.store_url IS NOT NULL THEN 'View on Steam' "
-            "ELSE gl.link_label END AS external_game_label "
+            "gl.external_url AS external_game_url, "
+            "gl.link_label AS external_game_label "
             "FROM games g JOIN genres ge ON ge.genre_id = g.genre_id "
             "JOIN platforms p ON p.platform_id = g.platform_id "
             "LEFT JOIN game_steam_data sd ON sd.game_id = g.game_id "

@@ -42,22 +42,39 @@
     {% if game.external_game_url %}
     <section class="detail-section official-game-page" aria-labelledby="official-game-page-heading">
       <div class="section-heading">
-        <div><h2 id="official-game-page-heading">Official game page</h2><p class="muted">Visit the game’s official page or store listing.</p></div>
+        <div><h2 id="official-game-page-heading">Official game website</h2><p class="muted">Game-specific information from the developer or publisher.</p></div>
       </div>
-      <p><a href="{{ game.external_game_url }}" target="_blank" rel="noopener noreferrer">{{ game.external_game_label }}</a></p>
+      <p><a class="button" href="{{ game.external_game_url }}" target="_blank" rel="noopener noreferrer">{{ game.external_game_label }}</a></p>
     </section>
     {% endif %}
+
+    <section class="detail-section game-demo-section" aria-labelledby="game-demo-heading">
+      <div class="section-heading">
+        <div><h2 id="game-demo-heading">Game demo</h2><p class="muted">Visit an official demo listing or check the game’s official website.</p></div>
+      </div>
+      {% if game.demo_app_id %}
+      <p><a class="button button--primary" href="https://store.steampowered.com/app/{{ game.demo_app_id }}/" target="_blank" rel="noopener noreferrer">{{ icon('download') }} Visit demo page</a></p>
+      {% elif game.steam_app_id %}
+      {% if game.store_synced_at %}
+      <p class="muted">No demo is linked to this Steam listing. You can still check Steam’s demo catalogue.</p>
+      {% else %}
+      <p class="muted">A direct demo listing has not been checked yet. Refresh Steam data or browse Steam’s demo catalogue.</p>
+      {% endif %}
+      <p><a class="button" href="{{ steam_demo_search_url }}" target="_blank" rel="noopener noreferrer">{{ icon('search') }} Browse Steam demos for {{ game.title }}</a></p>
+      {% elif game.external_game_url %}
+      <p class="muted">No direct demo listing is configured for this title.</p>
+      <p><a class="button" href="{{ game.external_game_url }}" target="_blank" rel="noopener noreferrer">Check the official website for a demo</a></p>
+      {% else %}
+      <p class="muted">No official demo page is currently linked.</p>
+      {% endif %}
+    </section>
 
     {% if game.steam_app_id %}
     <section class="detail-section steam-game-section" aria-labelledby="steam-game-heading">
       <div class="section-heading">
         <div><h2 id="steam-game-heading">Steam</h2><p class="muted">Official store information from Steam.</p></div>
       </div>
-      {% if game.demo_app_id %}
-      <p><a class="button button--primary" href="https://store.steampowered.com/app/{{ game.demo_app_id }}/" target="_blank" rel="noopener noreferrer">{{ icon('download') }} Download demo</a></p>
-      {% else %}
-      <p class="muted">No official Steam demo is listed for this game.</p>
-      {% endif %}
+      <p><a href="{{ game.store_url }}" target="_blank" rel="noopener noreferrer">View {{ game.title }} on Steam</a></p>
       {% if game.review_total is not none %}
       <p>
         Steam reviews:

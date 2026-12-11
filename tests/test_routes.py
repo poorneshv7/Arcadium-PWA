@@ -158,8 +158,19 @@ def test_game_info_table_has_icons_and_no_reviews(client):
     assert b"game-info-label--developer" in response.data
     assert b"Personal review" not in response.data
     assert b"Edit game" not in response.data
-    assert b"Official game page" in response.data
+    assert b"Official game website" in response.data
     assert b"minecraft.net/en-us/store/minecraft-java-bedrock-edition-pc" in response.data
+
+
+def test_demo_visit_options_are_visible_on_game_pages(client):
+    steam_game = client.get("/games/2")
+    assert b"Game demo" in steam_game.data
+    assert b"Browse Steam demos for Terraria" in steam_game.data
+    assert b"category1=998&amp;term=Terraria" in steam_game.data
+
+    non_steam_game = client.get("/games/1")
+    assert b"Check the official website for a demo" in non_steam_game.data
+    assert b"Official game website" in non_steam_game.data
 
 
 def test_steam_store_sync_displays_only_returned_data(client, monkeypatch):
@@ -185,7 +196,10 @@ def test_steam_store_sync_displays_only_returned_data(client, monkeypatch):
     assert game["review_total"] == 12
     assert game["review_positive"] == 9
     assert b"75.0% positive" in client.get("/games/2").data
-    assert b"Download demo" in client.get("/library").data
+    detail = client.get("/games/2")
+    assert b"Visit demo page" in detail.data
+    assert b"/app/12345/" in detail.data
+    assert b"Visit demo page" in client.get("/library").data
 
 
 def test_steam_achievement_sync_imports_provider_data(client, monkeypatch):
