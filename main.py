@@ -65,6 +65,14 @@ def template_helpers():
     }
 
 
+@app.after_request
+def prevent_private_response_caching(response):
+    disposition = response.headers.get("Content-Disposition", "")
+    if response.mimetype == "text/html" or disposition.lower().startswith("attachment"):
+        response.headers["Cache-Control"] = "no-store"
+    return response
+
+
 def parse_optional_integer(value):
     value = (value or "").strip()
     if not value:
@@ -394,6 +402,7 @@ def data_export():
     response.headers["Content-Disposition"] = (
         f'attachment; filename="arcadium-backup-{export_date}.json"'
     )
+    response.headers["Cache-Control"] = "no-store"
     return response
 
 
@@ -693,6 +702,7 @@ def game_media_file(game_id, media_id):
         conditional=True,
     )
     response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Cache-Control"] = "private, no-store"
     return response
 
 

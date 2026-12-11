@@ -35,6 +35,15 @@ def test_overview_and_library(client):
     assert b"Game Library" in response.data
 
 
+def test_all_seeded_game_artwork_is_served_locally(client):
+    games = db.list_games()
+    assert len(games) == 20
+    for game in games:
+        artwork = client.get(game["cover_image"])
+        assert artwork.status_code == 200
+        assert artwork.mimetype.startswith("image/")
+
+
 def test_create_delete_and_favourite(client):
     token = csrf_token(client)
     payload = {
@@ -89,6 +98,7 @@ def test_game_edit_updates_catalogue_and_personal_tracking(client):
         )
     page = client.get("/games/1/edit")
     assert page.status_code == 200
+    assert page.headers["Cache-Control"] == "no-store"
     assert b"Edit game" in page.data
     assert b'value="Minecraft"' in page.data
 
@@ -275,7 +285,7 @@ def test_sample_friends_have_games_and_rank_above_player(client):
     assert all(friend["games"] for friend in friends)
     assert db.get_leaderboard("achievements")[0]["is_sample"]
     assert db.get_leaderboard("playtime")[0]["is_sample"]
-    assert b"Sample games:" in response.data
+    assert b"Fictional sample games:" in response.data
     assert b"Apex Legends" in response.data
 
 
@@ -289,6 +299,10 @@ def test_leaderboard_uses_shared_competition_ranks_for_ties(client):
 
 def test_statistics_play_sessions_and_pie_chart(client):
     before = db.get_game(1)["playtime_minutes"]
+    with db.get_connection() as connection:
+        connection.execute(
+            "UPDATE games SET ownership_status='owned' WHERE game_id=1"
+        )
     token = csrf_token(client)
     response = client.get("/statistics")
     assert response.status_code == 200
@@ -319,11 +333,13 @@ def test_statistics_play_sessions_and_pie_chart(client):
 def test_data_manager_exports_json_backup(client):
     page = client.get("/settings/data")
     assert page.status_code == 200
+    assert page.headers["Cache-Control"] == "no-store"
     assert b"Download JSON backup" in page.data
     response = client.get("/settings/data/export")
     assert response.status_code == 200
     assert response.mimetype == "application/json"
     assert "attachment; filename=" in response.headers["Content-Disposition"]
+    assert response.headers["Cache-Control"] == "no-store"
     export = json.loads(response.data)
     assert export["format"] == "arcadium-data-export"
     assert "games" in export["data"]
@@ -570,6 +586,7 @@ def test_game_media_upload_serve_and_delete(client):
     assert served.status_code == 200
     assert served.mimetype == "image/png"
     assert served.headers["X-Content-Type-Options"] == "nosniff"
+    assert served.headers["Cache-Control"] == "private, no-store"
     served.close()
 
     deleted = client.post(
