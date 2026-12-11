@@ -170,5 +170,4 @@ are intentionally blank until those checks are performed.
   manual QA checklist and [asset attribution](docs/ASSET_ATTRIBUTION.md)
 
 Artwork ownership and licence notes are recorded in
-[`docs/ASSET_ATTRIBUTION.md`](docs/ASSET_ATTRIBUTION.md). Do not assume that locally
-supplied game covers are licensed for redistribution.
+[`docs/ASSET_ATTRIBUTION.md`](docs/ASSET_ATTRIBUTION.md).
