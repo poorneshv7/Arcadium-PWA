@@ -161,9 +161,12 @@ def test_settings_page_and_save(client):
     assert response.status_code == 200
     assert b"Accessibility &amp; Appearance" in response.data
     assert b"Live appearance preview" in response.data
+    assert b"Interface layout" in response.data
+    assert b'value="automatic"' in response.data
     response = client.post("/settings", data={
         "csrf_token": token,
         "display_name": "Arcadium Player",
+        "interface_layout": "mobile",
         "library_view": "list",
         "compact_cards": "on",
         "reduce_motion": "on",
@@ -176,6 +179,7 @@ def test_settings_page_and_save(client):
     assert response.status_code == 302
     settings = db.get_app_settings()
     assert settings["display_name"] == "Arcadium Player"
+    assert settings["interface_layout"] == "mobile"
     assert settings["library_view"] == "list"
     assert settings["theme"] == "light"
     assert settings["text_size"] == "large"
@@ -185,6 +189,19 @@ def test_settings_page_and_save(client):
     assert b"Steam integration" in settings_page.data
     assert b"Data manager" in settings_page.data
     assert b'data-theme="light"' in settings_page.data
+    assert b'data-interface-layout="mobile"' in settings_page.data
+
+
+def test_invalid_interface_layout_falls_back_to_automatic(client):
+    token = csrf_token(client)
+    response = client.post("/settings", data={
+        "csrf_token": token,
+        "display_name": "Player",
+        "interface_layout": "unsupported",
+        "steam_id": "",
+    })
+    assert response.status_code == 302
+    assert db.get_app_settings()["interface_layout"] == "automatic"
 
 
 def test_settings_reject_invalid_steam_id(client):
@@ -231,10 +248,11 @@ def test_mobile_navigation_and_offline_cache_are_bounded(client):
     assert b'aria-controls="mobile-more-menu"' in homepage.data
     assert b'id="mobile-more-menu" aria-label="More destinations" hidden' in homepage.data
     script = client.get("/serviceworker.js").get_data(as_text=True)
-    assert 'const CACHE_NAME = "arcadium-shell-v9"' in script
+    assert 'const CACHE_NAME = "arcadium-shell-v10"' in script
     assert '"/offline"' in script
     assert 'if (!CACHEABLE_ASSETS.has(url.pathname)) return;' in script
     assert 'caches.match("/offline")' in script
+    assert "response.status >= 500" not in script
     assert '"/library"' not in script
     assert '"/settings/data/export"' not in script
 

@@ -1,4 +1,4 @@
-const CACHE_NAME = "arcadium-shell-v9";
+const CACHE_NAME = "arcadium-shell-v10";
 const CORE_ASSETS = [
   "/offline",
   "/static/css/style.css",
@@ -37,12 +37,7 @@ self.addEventListener("fetch", (event) => {
 
   if (event.request.mode === "navigate") {
     event.respondWith(
-      fetch(event.request).then((response) => {
-        if (response.status >= 500) {
-          throw new Error(`The Arcadium server returned ${response.status}.`);
-        }
-        return response;
-      }).catch(async () => {
+      fetch(event.request).catch(async () => {
         const offlinePage = await caches.match("/offline");
         return offlinePage || new Response(
           "Arcadium could not reach its server. Reconnect and try again.",

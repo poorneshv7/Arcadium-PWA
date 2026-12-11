@@ -35,6 +35,28 @@
     </label>
   </section>
 
+  <section class="settings-section" aria-labelledby="interface-layout-heading">
+    <div class="settings-heading">{{ icon('layout-dashboard') }}<div><h2 id="interface-layout-heading">Interface layout</h2><p>Choose how Arcadium displays your gaming library.</p></div></div>
+    <fieldset class="interface-layout-fieldset">
+      <legend class="sr-only">Interface layout</legend>
+      <label class="interface-layout-choice">
+        <input type="radio" name="interface_layout" value="automatic" {% if settings.interface_layout|default('automatic', true) == 'automatic' %}checked{% endif %}>
+        {{ icon('layout-dashboard') }}
+        <span><strong>Automatic</strong><small>Automatically adapt to your screen size.</small></span>
+      </label>
+      <label class="interface-layout-choice">
+        <input type="radio" name="interface_layout" value="desktop" {% if settings.interface_layout == 'desktop' %}checked{% endif %}>
+        {{ icon('monitor') }}
+        <span><strong>Desktop</strong><small>Expanded navigation and multi-column layouts where space allows.</small></span>
+      </label>
+      <label class="interface-layout-choice">
+        <input type="radio" name="interface_layout" value="mobile" {% if settings.interface_layout == 'mobile' %}checked{% endif %}>
+        {{ icon('smartphone') }}
+        <span><strong>Mobile</strong><small>Compact navigation and touch-friendly controls.</small></span>
+      </label>
+    </fieldset>
+  </section>
+
   <section class="settings-section">
     <div class="settings-heading">{{ icon('accessibility') }}<div><h2>Accessibility &amp; Appearance</h2><p>Adjust contrast, text size, motion and colour scheme.</p></div></div>
     <fieldset class="appearance-fieldset">

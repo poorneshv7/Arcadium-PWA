@@ -383,6 +383,7 @@ def get_app_settings(database_path=None):
         rows = connection.execute("SELECT key, value FROM app_settings").fetchall()
     settings = {
         "display_name": "Player",
+        "interface_layout": "automatic",
         "library_view": "grid",
         "compact_cards": "1",
         "reduce_motion": "0",
@@ -397,6 +398,8 @@ def get_app_settings(database_path=None):
         settings["theme"] = "dark"
     if settings["text_size"] not in ("default", "large", "extra-large"):
         settings["text_size"] = "default"
+    if settings["interface_layout"] not in ("automatic", "desktop", "mobile"):
+        settings["interface_layout"] = "automatic"
     settings["high_contrast"] = (
         "1" if settings["high_contrast"] == "1" else "0"
     )
@@ -405,7 +408,7 @@ def get_app_settings(database_path=None):
 
 def save_app_settings(values, database_path=None):
     allowed = {
-        "display_name", "library_view", "compact_cards",
+        "display_name", "interface_layout", "library_view", "compact_cards",
         "reduce_motion", "theme", "text_size", "high_contrast",
         "show_recent_activity", "steam_id",
     }

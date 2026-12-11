@@ -9,7 +9,7 @@
   <link rel="icon" href="{{ url_for('static', filename='images/logo.svg') }}" type="image/svg+xml">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
-<body data-theme="{{ app_settings.theme }}" data-text-size="{{ app_settings.text_size }}" class="{% if app_settings.reduce_motion == '1' %}reduce-motion{% endif %} {% if app_settings.high_contrast == '1' %}high-contrast{% endif %} {% if app_settings.compact_cards == '1' %}compact-cards{% endif %}">
+<body data-theme="{{ app_settings.theme }}" data-text-size="{{ app_settings.text_size }}" data-interface-layout="{{ app_settings.interface_layout|default('automatic', true) }}" class="{% if app_settings.reduce_motion == '1' %}reduce-motion{% endif %} {% if app_settings.high_contrast == '1' %}high-contrast{% endif %} {% if app_settings.compact_cards == '1' %}compact-cards{% endif %}">
   <a class="skip-link" href="#main-content">Skip to main content</a>
   {% include "partials/menu.html" %}
   <main id="main-content" class="main-content">

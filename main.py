@@ -944,6 +944,9 @@ def settings():
         library_view = request.form.get("library_view") or "grid"
         if library_view not in ("grid", "list"):
             library_view = "grid"
+        interface_layout = request.form.get("interface_layout", "automatic")
+        if interface_layout not in ("automatic", "desktop", "mobile"):
+            interface_layout = "automatic"
         theme = request.form.get("theme", "dark")
         if theme not in ("dark", "light", "system"):
             theme = "dark"
@@ -952,6 +955,7 @@ def settings():
             text_size = "default"
         db.save_app_settings({
             "display_name": display_name or "Player",
+            "interface_layout": interface_layout,
             "library_view": library_view,
             "compact_cards": "1" if request.form.get("compact_cards") else "0",
             "reduce_motion": "1" if request.form.get("reduce_motion") else "0",

@@ -48,26 +48,40 @@ The statistics pie chart includes playtime only for games explicitly marked as o
 
 ## Setup
 
-1. Create or select a Python virtual environment.
-2. Install the application dependencies:
+Run the Flask server from the project root and leave its terminal open while using the
+PWA. Game details and other library pages require the server; the offline page does not
+provide access to the live database.
+
+On Windows PowerShell, create and activate a virtual environment, then install the
+dependencies:
 
    ```powershell
+   py -3 -m venv .venv
+   .\.venv\Scripts\Activate.ps1
    python -m pip install -r requirements.txt
    ```
 
-3. For a new database, optionally seed the catalogue:
+If PowerShell blocks activation, use `.\.venv\Scripts\python.exe` for the install and
+startup commands instead; for example, `.\.venv\Scripts\python.exe main.py`.
+
+For a new database only, optionally seed the catalogue:
 
    ```powershell
    python -c "import database_manager as db; db.initialise_database(seed=True)"
    ```
 
-4. Start Flask:
+Start the server:
 
    ```powershell
    python main.py
    ```
 
-5. Open `http://localhost:5000`.
+Open `http://127.0.0.1:5000` in your browser. In a forwarded development environment,
+open the forwarded URL for the active Flask port instead. Keep the server running; if
+it has stopped, return to its terminal and start it again. After changing Python code,
+stop the old server with `Ctrl+C` and restart it so the running process loads the
+current routes. If the PWA shows its offline page while the server is running, refresh
+the page after reconnecting so the updated service worker can take effect.
 
 Database migrations run during application initialisation. Before upgrading an existing
 `instance/arcadium.db`, stop the application and make a separate file copy, for example:
