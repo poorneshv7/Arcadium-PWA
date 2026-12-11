@@ -128,14 +128,17 @@ def test_achievement_tracking_routes_and_home_progress(client):
     homepage = client.get("/")
     assert b"achievements" in homepage.data.lower()
     assert b"Untracked" not in homepage.data
-    assert b"No verified achievements yet" in homepage.data
+    assert b"Recent achievements" in homepage.data
+    assert b"Simulated Arcadium activity" in homepage.data
+    assert b"Arcadium Milestone: First session" in homepage.data
 
     token = csrf_token(client)
     game_id = 1
     response = client.get(f"/games/{game_id}")
     assert response.status_code == 200
     assert b"Achievement tracking" in response.data
-    assert b"No verified platform achievements are connected" in response.data
+    assert b"Achievement activity log" in response.data
+    assert b"Simulated Arcadium activity" in response.data
     assert b"Add achievement" not in response.data
     assert b"Mark unlocked" not in response.data
     assert client.post(
@@ -155,6 +158,8 @@ def test_game_info_table_has_icons_and_no_reviews(client):
     assert b"game-info-label--developer" in response.data
     assert b"Personal review" not in response.data
     assert b"Edit game" not in response.data
+    assert b"Official game page" in response.data
+    assert b"minecraft.net/en-us/store/minecraft-java-bedrock-edition-pc" in response.data
 
 
 def test_steam_store_sync_displays_only_returned_data(client, monkeypatch):
@@ -215,6 +220,7 @@ def test_steam_achievement_sync_imports_provider_data(client, monkeypatch):
     assert by_title["First victory"]["source"] == "steam"
     assert by_title["First victory"]["unlocked_at"] == "2025-01-02T03:04:05Z"
     assert by_title["Future challenge"]["unlocked_at"] is None
+    assert all(item["source"] == "steam" for item in achievements)
 
 
 def test_steam_achievement_sync_requires_local_api_key(client, monkeypatch):

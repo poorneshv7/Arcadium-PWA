@@ -61,11 +61,22 @@ def test_search_filters_sort_and_dashboard(test_database):
     assert dashboard["completed_percentage"] >= 0
 
 
-def test_achievement_tracking_starts_without_unverified_data(test_database):
+def test_simulated_achievement_activity_is_seeded_once(test_database):
     dashboard = db.get_dashboard(test_database)
-    assert dashboard["achievements"]["total"] == 0
-    assert dashboard["achievements"]["unlocked"] == 0
-    assert dashboard["recent_achievements"] == []
-    assert all(game["achievement_total"] == 0 for game in dashboard["playing"])
-    assert all(game["achievements_unlocked"] == 0 for game in dashboard["playing"])
+    assert dashboard["achievements"]["total"] == 40
+    assert dashboard["achievements"]["unlocked"] == 20
+    assert len(dashboard["recent_achievements"]) == 5
+    assert all(item["source"] == "simulated" for item in dashboard["recent_achievements"])
+    assert all(game["achievement_total"] == 2 for game in dashboard["playing"])
+    assert all(game["achievements_unlocked"] == 1 for game in dashboard["playing"])
+
+    before = dashboard["achievements"]["total"]
+    db.initialise_database(test_database, seed=True)
+    assert db.get_dashboard(test_database)["achievements"]["total"] == before
+
+
+def test_all_seeded_games_have_an_official_game_page(test_database):
+    games = db.list_games(test_database)
+    assert len(games) == 20
+    assert all(db.get_game(game["game_id"], test_database)["external_game_url"] for game in games)
 

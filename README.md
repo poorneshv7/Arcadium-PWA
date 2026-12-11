@@ -12,6 +12,7 @@ under `docs/`.
 - Attach screenshots and supported video recordings to games
 - Sync official Steam achievements and recent unlock activity for mapped games
 - Show Steam review summaries and link to official Steam demo pages when available
+- Open an official, game-specific developer page or Steam store page from each seeded game
 - Combined search, genre, platform, status and rating filters
 - Sorting and a grid/list catalogue view
 - Database-derived overview statistics
@@ -55,11 +56,12 @@ under `docs/`.
 
 Database initialisation does not erase existing records. The demonstration seed uses
 `INSERT OR IGNORE`, so it can be run repeatedly without duplicating catalogue entries.
-Achievement records are read-only in the interface; a verified platform integration is
-needed before Arcadium can import official achievements. Migration 006 removes generated
-sample records rather than presenting them as real unlocks. Game media is stored locally
-under `instance/uploads/games`, with a 100 MB per-upload limit and supported image/video
-formats shown on the game detail page.
+Achievement records are read-only in the interface. New seeded catalogues include
+simulated Arcadium milestones for the activity-log preview; these are labelled as
+simulated and are not represented as game-platform achievements. A successful Steam sync
+replaces simulated entries for that game with the official achievement data returned by
+Steam. Game media is stored locally under `instance/uploads/games`, with a 100 MB
+per-upload limit and supported image/video formats shown on the game detail page.
 
 ### Steam integration
 
@@ -76,8 +78,10 @@ The key is never entered in the web form or stored in SQLite. Keep the Steam pro
 game details public for achievement sync. On a mapped game's detail page, use **Sync
 official Steam achievements** to import only achievements returned by Steam. Use
 **Refresh Steam store data** to retrieve review summaries and official demo associations.
-Demo links open Steam's store page; Arcadium does not host or download game files. Steam
-review recommendations are shown separately from the player's personal 1-to-10 rating.
+Each game page links to its Steam store listing when mapped, or a game-specific official
+developer page otherwise. Demo links open Steam's store page; Arcadium does not host or
+download game files. Steam review recommendations are shown separately from the player's
+personal 1-to-10 rating.
 Titles without a verified Steam app ID, or without Steam achievement data, remain
 unavailable rather than receiving invented records.
 

@@ -314,6 +314,9 @@ def game_detail(game_id):
         abort(404)
     collection = db.get_game_collection(game_id)
     achievements = db.get_game_achievements(game_id)
+    achievement_activity = [
+        achievement for achievement in achievements if achievement["unlocked_at"]
+    ]
     media = db.get_game_media(game_id)
     steam_id_configured = bool(db.get_app_settings()["steam_id"].strip())
     steam_api_key_configured = bool(
@@ -322,6 +325,7 @@ def game_detail(game_id):
     return render_template(
         "game_detail.html", game=game, collection=collection,
         achievements=achievements, media=media,
+        achievement_activity=achievement_activity,
         steam_id_configured=steam_id_configured,
         steam_api_key_configured=steam_api_key_configured,
     )

@@ -90,8 +90,15 @@
       <div class="activity-row">
         <span class="activity-icon activity-icon--achievement">{{ icon('circle-check') }}</span>
         <div>
-          <strong>{{ achievement.title }} · {{ achievement.game_title }}</strong>
+          <strong><a href="{{ url_for('game_detail', game_id=achievement.game_id) }}">{{ achievement.title }} · {{ achievement.game_title }}</a></strong>
           <small>{{ achievement.unlocked_at.replace('T', ' ')[:16] }} UTC</small>
+          {% if achievement.source == 'steam' %}
+          <small>Synced from Steam</small>
+          {% elif achievement.source == 'simulated' %}
+          <small>Simulated Arcadium activity</small>
+          {% else %}
+          <small>Legacy achievement record</small>
+          {% endif %}
         </div>
       </div>
       {% endfor %}
@@ -99,7 +106,7 @@
     {% else %}
     <div class="achievement-empty">
       {{ icon('circle-check') }}
-      <div><strong>No verified achievements yet</strong><p>Connect a supported game platform to import achievement progress.</p></div>
+      <div><strong>No achievement activity recorded yet</strong><p>Connect a supported platform or record a library milestone.</p></div>
     </div>
     {% endif %}
   </article>

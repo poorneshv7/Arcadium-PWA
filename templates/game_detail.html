@@ -39,12 +39,20 @@
       </table>
     </section>
 
+    {% if game.external_game_url %}
+    <section class="detail-section official-game-page" aria-labelledby="official-game-page-heading">
+      <div class="section-heading">
+        <div><h2 id="official-game-page-heading">Official game page</h2><p class="muted">Visit the game’s official page or store listing.</p></div>
+      </div>
+      <p><a href="{{ game.external_game_url }}" target="_blank" rel="noopener noreferrer">{{ game.external_game_label }}</a></p>
+    </section>
+    {% endif %}
+
     {% if game.steam_app_id %}
     <section class="detail-section steam-game-section" aria-labelledby="steam-game-heading">
       <div class="section-heading">
         <div><h2 id="steam-game-heading">Steam</h2><p class="muted">Official store information from Steam.</p></div>
       </div>
-      <p><a href="{{ game.store_url }}" target="_blank" rel="noopener noreferrer">Open Steam store page</a></p>
       {% if game.demo_app_id %}
       <p><a class="button button--primary" href="https://store.steampowered.com/app/{{ game.demo_app_id }}/" target="_blank" rel="noopener noreferrer">{{ icon('download') }} Download demo</a></p>
       {% else %}
@@ -119,7 +127,30 @@
       <p class="muted">Connect Steam in <a href="{{ url_for('settings') }}">Settings</a> to sync achievements.</p>
       {% endif %}
       {% endif %}
+      {% if achievement_activity %}
+      <h3>Achievement activity log</h3>
+      <ul class="achievement-tracking-list achievement-activity-list">
+        {% for achievement in achievement_activity %}
+        <li class="tracked-achievement">
+          <div class="tracked-achievement__copy">
+            <strong>{{ achievement.title }}</strong>
+            <small>Unlocked {{ achievement.unlocked_at.replace('T', ' ')[:16] }} UTC</small>
+            {% if achievement.source == 'steam' %}
+            <small>Synced from Steam</small>
+            {% elif achievement.source == 'simulated' %}
+            <small>Simulated Arcadium activity</small>
+            {% else %}
+            <small>Legacy achievement record</small>
+            {% endif %}
+          </div>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="muted">No achievement activity recorded for this game yet.</p>
+      {% endif %}
       {% if achievements %}
+      <h3>Tracked achievements</h3>
       <ul class="achievement-tracking-list">
         {% for achievement in achievements %}
         <li class="tracked-achievement">
@@ -127,13 +158,19 @@
             <strong>{{ achievement.title }}</strong>
             {% if achievement.description %}<p>{{ achievement.description }}</p>{% endif %}
             {% if achievement.unlocked_at %}<small>Unlocked {{ achievement.unlocked_at.replace('T', ' ')[:16] }} UTC</small>{% else %}<small>Not unlocked</small>{% endif %}
-            {% if achievement.source == 'steam' %}<small>Synced from Steam</small>{% endif %}
+            {% if achievement.source == 'steam' %}
+            <small>Synced from Steam</small>
+            {% elif achievement.source == 'simulated' %}
+            <small>Simulated Arcadium activity</small>
+            {% else %}
+            <small>Legacy achievement record</small>
+            {% endif %}
           </div>
         </li>
         {% endfor %}
       </ul>
       {% else %}
-      <p class="muted">No verified platform achievements are connected for this game yet.</p>
+      <p class="muted">No achievements are recorded for this game yet.</p>
       {% endif %}
     </section>
   </article>

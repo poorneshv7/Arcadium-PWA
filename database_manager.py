@@ -1,7 +1,7 @@
 import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -15,6 +15,7 @@ ACHIEVEMENTS_MIGRATION_PATH = BASE_DIR / "database" / "migrations" / "004_achiev
 GAME_MEDIA_MIGRATION_PATH = BASE_DIR / "database" / "migrations" / "005_game_media.sql"
 REMOVE_SAMPLE_ACHIEVEMENTS_MIGRATION_PATH = BASE_DIR / "database" / "migrations" / "006_remove_sample_achievements.sql"
 STEAM_INTEGRATION_MIGRATION_PATH = BASE_DIR / "database" / "migrations" / "007_steam_integration.sql"
+GAME_PAGES_MIGRATION_PATH = BASE_DIR / "database" / "migrations" / "008_game_pages_and_achievement_activity.sql"
 
 STEAM_GAME_LINKS = (
     (2, "Terraria", 105600),
@@ -33,6 +34,28 @@ STEAM_GAME_LINKS = (
     (29, "Counter-Strike 2", 730),
     (30, "Dota 2", 570),
     (31, "Rainbow Six Extraction", 2379390),
+)
+
+OFFICIAL_GAME_LINKS = (
+    (
+        1,
+        "Minecraft",
+        "https://www.minecraft.net/en-us/store/minecraft-java-bedrock-edition-pc",
+        "Minecraft official store",
+    ),
+    (19, "VALORANT", "https://playvalorant.com/en-us/", "VALORANT official page"),
+    (
+        23,
+        "Call of Duty: Modern Warfare",
+        "https://www.callofduty.com/modernwarfare",
+        "Modern Warfare official page",
+    ),
+    (
+        27,
+        "Grand Theft Auto VI",
+        "https://www.rockstargames.com/VI",
+        "Grand Theft Auto VI official page",
+    ),
 )
 
 
@@ -73,6 +96,10 @@ def initialise_database(database_path=None, seed=False):
             connection.executescript(
                 STEAM_INTEGRATION_MIGRATION_PATH.read_text(encoding="utf-8")
             )
+        if GAME_PAGES_MIGRATION_PATH.exists():
+            connection.executescript(
+                GAME_PAGES_MIGRATION_PATH.read_text(encoding="utf-8")
+            )
         achievement_columns = {
             row["name"] for row in connection.execute("PRAGMA table_info(achievements)")
         }
@@ -97,6 +124,13 @@ def initialise_database(database_path=None, seed=False):
                     title,
                 ),
             )
+        for game_id, title, external_url, link_label in OFFICIAL_GAME_LINKS:
+            connection.execute(
+                "INSERT OR IGNORE INTO game_external_links "
+                "(game_id, external_url, link_label) "
+                "SELECT game_id, ?, ? FROM games WHERE game_id=? AND title=?",
+                (external_url, link_label, game_id, title),
+            )
         if seed:
             connection.executescript(SEED_PATH.read_text(encoding="utf-8"))
             for game_id, title, app_id in STEAM_GAME_LINKS:
@@ -110,6 +144,76 @@ def initialise_database(database_path=None, seed=False):
                         title,
                     ),
                 )
+            for game_id, title, external_url, link_label in OFFICIAL_GAME_LINKS:
+                connection.execute(
+                    "INSERT OR IGNORE INTO game_external_links "
+                    "(game_id, external_url, link_label) "
+                    "SELECT game_id, ?, ? FROM games WHERE game_id=? AND title=?",
+                    (external_url, link_label, game_id, title),
+                )
+        _seed_simulated_achievements(connection)
+
+
+def _seed_simulated_achievements(connection):
+    setting = connection.execute(
+        "SELECT value FROM app_settings WHERE key='achievement_samples_seeded'"
+    ).fetchone()
+    games = connection.execute(
+        "SELECT game_id FROM games ORDER BY game_id"
+    ).fetchall()
+    if not games or (setting and setting["value"] == "1"):
+        return
+
+    now = datetime.now(timezone.utc)
+    last_index = max(len(games) - 1, 1)
+    for index, game in enumerate(games):
+        existing = connection.execute(
+            "SELECT 1 FROM achievements WHERE game_id=? LIMIT 1",
+            (game["game_id"],),
+        ).fetchone()
+        if existing:
+            continue
+        connection.execute(
+            "INSERT INTO achievements "
+            "(game_id, title, description, is_demo, source, provider_key) "
+            "VALUES (?, ?, ?, 0, 'simulated', ?)",
+            (
+                game["game_id"],
+                "Arcadium Milestone: First session",
+                "Simulated Arcadium activity; not supplied by the game's platform.",
+                "ARCADIUM_FIRST_SESSION",
+            ),
+        )
+        achievement_id = connection.execute(
+            "SELECT achievement_id FROM achievements "
+            "WHERE game_id=? AND title=?",
+            (game["game_id"], "Arcadium Milestone: First session"),
+        ).fetchone()["achievement_id"]
+        hours_ago = 2 + round(index * 166 / last_index)
+        unlocked_at = (now - timedelta(hours=hours_ago)).strftime(
+            "%Y-%m-%dT%H:%M:%SZ"
+        )
+        connection.execute(
+            "INSERT INTO achievement_unlocks (achievement_id, unlocked_at) "
+            "VALUES (?, ?)",
+            (achievement_id, unlocked_at),
+        )
+        connection.execute(
+            "INSERT INTO achievements "
+            "(game_id, title, description, is_demo, source, provider_key) "
+            "VALUES (?, ?, ?, 0, 'simulated', ?)",
+            (
+                game["game_id"],
+                "Arcadium Milestone: Keep exploring",
+                "A simulated milestone awaiting a future platform sync.",
+                "ARCADIUM_KEEP_EXPLORING",
+            ),
+        )
+    connection.execute(
+        "INSERT INTO app_settings (key, value) "
+        "VALUES ('achievement_samples_seeded', '1') "
+        "ON CONFLICT(key) DO UPDATE SET value='1'"
+    )
 
 
 def get_genres(database_path=None):
@@ -213,10 +317,14 @@ def get_game(game_id, database_path=None):
             "SELECT g.*, ge.name AS genre_name, p.name AS platform_name, "
             "sd.app_id AS steam_app_id, sd.demo_app_id, sd.store_url, "
             "sd.review_total, sd.review_positive, sd.review_negative, "
-            "sd.review_score, sd.review_synced_at, sd.store_synced_at "
+            "sd.review_score, sd.review_synced_at, sd.store_synced_at, "
+            "COALESCE(sd.store_url, gl.external_url) AS external_game_url, "
+            "CASE WHEN sd.store_url IS NOT NULL THEN 'View on Steam' "
+            "ELSE gl.link_label END AS external_game_label "
             "FROM games g JOIN genres ge ON ge.genre_id = g.genre_id "
             "JOIN platforms p ON p.platform_id = g.platform_id "
             "LEFT JOIN game_steam_data sd ON sd.game_id = g.game_id "
+            "LEFT JOIN game_external_links gl ON gl.game_id = g.game_id "
             "WHERE g.game_id = ?", (game_id,)
         ).fetchone()
 
@@ -249,6 +357,10 @@ def update_steam_review_summary(game_id, summary, database_path=None):
 def sync_steam_achievements(game_id, achievements, database_path=None):
     unlocked_count = 0
     with get_connection(database_path) as connection:
+        connection.execute(
+            "DELETE FROM achievements WHERE game_id=? AND source='simulated'",
+            (game_id,),
+        )
         current_keys = {
             row["provider_key"]
             for row in connection.execute(
@@ -626,7 +738,8 @@ def get_dashboard(database_path=None):
             "ON u.achievement_id=a.achievement_id"
         ).fetchone()
         recent_achievements = connection.execute(
-            "SELECT a.title, a.is_demo, u.unlocked_at, g.game_id, g.title AS game_title "
+            "SELECT a.title, a.is_demo, a.source, u.unlocked_at, "
+            "g.game_id, g.title AS game_title "
             "FROM achievement_unlocks u JOIN achievements a "
             "ON a.achievement_id=u.achievement_id "
             "JOIN games g ON g.game_id=a.game_id "
