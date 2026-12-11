@@ -231,7 +231,7 @@ def test_mobile_navigation_and_offline_cache_are_bounded(client):
     assert b'aria-controls="mobile-more-menu"' in homepage.data
     assert b'id="mobile-more-menu" aria-label="More destinations" hidden' in homepage.data
     script = client.get("/serviceworker.js").get_data(as_text=True)
-    assert 'const CACHE_NAME = "arcadium-shell-v8"' in script
+    assert 'const CACHE_NAME = "arcadium-shell-v9"' in script
     assert '"/offline"' in script
     assert 'if (!CACHEABLE_ASSETS.has(url.pathname)) return;' in script
     assert 'caches.match("/offline")' in script

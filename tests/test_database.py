@@ -102,6 +102,16 @@ def test_sample_achievements_are_classified_and_not_counted_as_unlocks(test_data
             "SELECT achievement_id, '2026-01-02T00:00:00Z' FROM achievements "
             "WHERE game_id=1 AND provider_key='STEAM_1'"
         )
+        connection.execute(
+            "INSERT INTO achievements "
+            "(game_id, title, description, is_demo, source) "
+            "VALUES (1, 'Old demo record', 'Legacy unverified data.', 1, 'legacy')"
+        )
+        connection.execute(
+            "INSERT INTO achievement_unlocks(achievement_id, unlocked_at) "
+            "SELECT achievement_id, '2026-01-03T00:00:00Z' FROM achievements "
+            "WHERE game_id=1 AND title='Old demo record'"
+        )
     db.initialise_database(test_database)
 
     achievements = db.get_game_achievements(1, test_database)
@@ -111,9 +121,18 @@ def test_sample_achievements_are_classified_and_not_counted_as_unlocks(test_data
     assert sample["unlocked_at"] is None
     assert verified["source"] == "steam"
     assert verified["unlocked_at"] == "2026-01-02T00:00:00Z"
+    assert all(item["title"] != "Old demo record" for item in achievements)
     dashboard = db.get_dashboard(test_database)
     assert dashboard["achievements"]["unlocked"] == 1
     assert [item["title"] for item in dashboard["recent_achievements"]] == ["Verified award"]
+
+    db.initialise_database(test_database)
+    achievements = db.get_game_achievements(1, test_database)
+    sample = next(item for item in achievements if item["title"] == "Illustrative example")
+    verified = next(item for item in achievements if item["title"] == "Verified award")
+    assert sample["is_demo"] == 1
+    assert sample["unlocked_at"] is None
+    assert verified["unlocked_at"] == "2026-01-02T00:00:00Z"
 
 
 def test_legacy_wishlist_migration_preserves_progress_and_records(tmp_path):

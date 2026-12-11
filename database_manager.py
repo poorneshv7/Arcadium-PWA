@@ -231,6 +231,15 @@ def initialise_database(database_path=None, seed=False):
             connection.executescript(ACHIEVEMENTS_MIGRATION_PATH.read_text(encoding="utf-8"))
         if GAME_MEDIA_MIGRATION_PATH.exists():
             connection.executescript(GAME_MEDIA_MIGRATION_PATH.read_text(encoding="utf-8"))
+        achievement_columns = {
+            row["name"] for row in connection.execute("PRAGMA table_info(achievements)")
+        }
+        if "source" not in achievement_columns:
+            connection.execute(
+                "ALTER TABLE achievements ADD COLUMN source TEXT NOT NULL DEFAULT 'legacy'"
+            )
+        if "provider_key" not in achievement_columns:
+            connection.execute("ALTER TABLE achievements ADD COLUMN provider_key TEXT")
         if REMOVE_SAMPLE_ACHIEVEMENTS_MIGRATION_PATH.exists():
             connection.executescript(
                 REMOVE_SAMPLE_ACHIEVEMENTS_MIGRATION_PATH.read_text(encoding="utf-8")
@@ -243,15 +252,6 @@ def initialise_database(database_path=None, seed=False):
             connection.executescript(
                 GAME_PAGES_MIGRATION_PATH.read_text(encoding="utf-8")
             )
-        achievement_columns = {
-            row["name"] for row in connection.execute("PRAGMA table_info(achievements)")
-        }
-        if "source" not in achievement_columns:
-            connection.execute(
-                "ALTER TABLE achievements ADD COLUMN source TEXT NOT NULL DEFAULT 'legacy'"
-            )
-        if "provider_key" not in achievement_columns:
-            connection.execute("ALTER TABLE achievements ADD COLUMN provider_key TEXT")
         connection.execute(
             "CREATE INDEX IF NOT EXISTS idx_achievements_source "
             "ON achievements(game_id, source)"

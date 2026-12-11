@@ -1,4 +1,4 @@
-const CACHE_NAME = "arcadium-shell-v8";
+const CACHE_NAME = "arcadium-shell-v9";
 const CORE_ASSETS = [
   "/offline",
   "/static/css/style.css",

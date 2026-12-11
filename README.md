@@ -1,58 +1,67 @@
 # Arcadium
 
-Arcadium is a single-user, responsive gaming catalogue built with Flask, SQLite, Jinja2,
-HTML, CSS and vanilla JavaScript. It is designed as the first stage of the Phase 1
-"Game Library" application and also preserves the repository's original school tutorial
-under `docs/`.
+Arcadium is a local, single-user game library and achievement-tracking Progressive Web
+App (PWA) built with Flask, SQLite, Jinja2, HTML, CSS and vanilla JavaScript. It helps
+record a catalogue, personal progress, verified Steam achievements, screenshots and
+recordings, play sessions, statistics and locally maintained friend profiles.
+
+The application has no user accounts or live friend synchronisation. It is intended for
+local or trusted development use, not direct exposure to the public internet.
 
 ## Features
 
-- Create, view and delete games
-- Track status, ratings, playtime and favourites
-- Attach screenshots and supported video recordings to games
-- Sync official Steam achievements and recent unlock activity for mapped games
-- Browse earned game and Arcadium achievements grouped by game
-- Compare achievements and playtime with locally maintained friend profiles
-- Review weekly sessions, game playtime distribution and library statistics
-- Log play sessions from the home-page command palette
-- Adjust theme, text scale, contrast and motion preferences
-- Export a JSON backup from Settings
-- Show Steam review summaries and link to official Steam demo pages when available
-- Open game-specific developer/publisher websites and Steam store pages
-- Combined search, genre, platform, status and rating filters
-- Sorting and a grid/list catalogue view
-- Database-derived overview statistics
-- Responsive desktop and mobile navigation
-- CSRF protection and server-side validation
-- Offline fallback and a root-scoped service worker
-- Install prompt support on browsers that expose `beforeinstallprompt`
+- Add, edit and remove games, including title, platform, genre, developer, publisher,
+  release year, description, progress, rating, playtime, favourite state and cover.
+- Track ownership, installation and wishlist independently. Installation is a
+  **manually recorded** state; Arcadium does not inspect a device or install games.
+- Search, filter and sort the library, then view it as a grid or horizontal list.
+- Attach locally stored screenshots and supported video recordings to game pages.
+- Link to a game's official website and, when mapped, its Steam store page and demo.
+- Sync game achievements and unlock activity from Steam when the game and profile
+  provide the required public data.
+- Review verified Steam achievements, Arcadium milestones, local friend comparisons,
+  recorded play sessions and library statistics.
+- Use a command search, keyboard-accessible responsive navigation, accessibility
+  preferences and an offline page.
+- Export database records as JSON from Settings.
+- Keep item-collection tables and routes for existing data; item collections are not a
+  primary navigation destination.
 
-## Technology
+## Game states and achievement data
 
-- Python and Flask
-- SQLite
-- Jinja2
-- HTML5 and CSS3
-- Vanilla JavaScript
-- Web App Manifest and Service Worker
+Ownership (`owned`, `not-owned`, `unknown`), installation
+(`installed`, `not-installed`, `unknown`) and wishlist state are separate fields.
+Existing records default to **unknown** rather than having ownership or installation
+guessed. A legacy `Wishlist` progress status is migrated to the separate wishlist flag
+and `Backlog` status.
+
+Only achievements returned by Steam and stored as non-demo Steam records are presented
+as verified achievements or included in verified totals. Older seeded or simulated
+achievement definitions are labelled as unverified samples; their fabricated unlock
+activity is removed by the migration. Achievements cannot be added or unlocked manually
+in the interface. Arcadium does not claim that a Steam sync is available for every game.
+Playtime is recorded by the user; Arcadium does not monitor running games.
+
+The leaderboard's sample profiles are fictional. Other friend totals and game lists are
+manually entered local data, not live service information. Comparisons are approximate.
+The statistics pie chart includes playtime only for games explicitly marked as owned.
 
 ## Setup
 
-1. Create or select a Python 3 virtual environment.
-2. Install dependencies:
+1. Create or select a Python virtual environment.
+2. Install the application dependencies:
 
    ```powershell
    python -m pip install -r requirements.txt
-   python -m pip install pytest
    ```
 
-3. Initialise and optionally seed the database:
+3. For a new database, optionally seed the catalogue:
 
    ```powershell
-   python -c "import database_manager as db; db.initialise_database(); db.initialise_database(seed=True)"
+   python -c "import database_manager as db; db.initialise_database(seed=True)"
    ```
 
-4. Start the application:
+4. Start Flask:
 
    ```powershell
    python main.py
@@ -60,116 +69,77 @@ under `docs/`.
 
 5. Open `http://localhost:5000`.
 
-Database initialisation does not erase existing records. The demonstration seed uses
-`INSERT OR IGNORE`, so it can be run repeatedly without duplicating catalogue entries.
-Achievement records are read-only in the interface. Seeded games include realistic,
-game-specific achievement entries for the activity logs. A successful Steam sync replaces
-those entries for that game with the achievement data returned by Steam. Game media is
-stored locally under `instance/uploads/games`, with a 100 MB per-upload limit and
-supported image/video formats shown on the game detail page.
-The **Achievements** page groups earned achievements by game. Arcadium milestones are
-derived automatically from tracked playtime, game achievement unlocks, completed item
-collections and saved game media; they cannot be manually unlocked.
+Database migrations run during application initialisation. Before upgrading an existing
+`instance/arcadium.db`, stop the application and make a separate file copy, for example:
 
-### Steam integration
+```powershell
+Copy-Item instance\arcadium.db instance\arcadium.before-upgrade.db
+```
 
-Arcadium uses Steam's Web API for achievement definitions and a player's unlock state.
-To enable this, add your 17-digit SteamID64 in **Settings**, then configure a Steam Web
-API key in the server environment before starting Flask. For PowerShell:
+Migrations do not intentionally reset existing game, friend or session records. The
+wishlist migration transfers the old wishlist state. The achievement classification
+migration removes unlock rows attached to seeded/simulated achievement definitions so
+they are not represented as actual activity. Keep a verified database backup before
+upgrading. The JSON export does not contain uploaded media files.
+
+## Steam integration
+
+Steam integration uses Steam's Web API for achievement definitions and a player's
+unlocks, plus Steam store data where available. Add the 17-digit SteamID64 in Settings,
+then set a Steam Web API key in the server environment before starting Flask:
 
 ```powershell
 $env:STEAM_WEB_API_KEY = "your-key"
 python main.py
 ```
 
-The key is never entered in the web form or stored in SQLite. Keep the Steam profile and
-game details public for achievement sync. On a mapped game's detail page, use **Sync
-official Steam achievements** to import only achievements returned by Steam. Use
-**Refresh Steam store data** to retrieve review summaries and official demo associations.
-Each game page links to its Steam store listing when mapped, or a game-specific official
-developer page otherwise. Demo links open Steam's store page; Arcadium does not host or
-download game files. Steam review recommendations are shown separately from the player's
-personal 1-to-10 rating.
-Titles without a verified Steam app ID, or without Steam achievement data, remain
-unavailable rather than receiving invented records.
+The API key is not entered in the web form or stored in SQLite. Keep Steam profile and
+game details public when syncing. Steam availability, profile privacy and Steam's own
+data remain external dependencies; Arcadium is not affiliated with Steam or game
+publishers. Steam's terms and service availability apply.
 
-### Friends, statistics and data
+## Data, privacy and limitations
 
-The leaderboard calculates your totals from your tracked library. A new local
-database starts with three fictional sample friend profiles, including sample game
-lists and totals, which you can edit or remove. Friend names and
-achievement/playtime totals are stored locally; Arcadium does not create accounts or
-sync these profiles with other people. Statistics use the playtime totals
-already recorded for games. The weekly chart includes only sessions entered through
-**Log play session**, so older totals are not assigned invented dates.
-
-The Settings data manager exports a JSON backup of database records, including local
-friend profiles and logged sessions. Uploaded media files and server-only API keys are
-not included. Store the downloaded backup securely.
+- Game data, friend profiles, settings, achievement records and play sessions are held in
+  the local SQLite database. No Arcadium account or remote sync service is provided.
+- Uploaded media is stored under `instance/uploads/games`. The per-file limit is
+  100 MB; accepted formats are listed in the upload form and enforced by the server.
+- The JSON data manager exports database tables, including the SteamID setting, but not
+  the server-only API key or uploaded media file contents. Protect exported files as
+  personal data.
+- The app has no user authentication. Use it on localhost or a trusted network only.
+  Public deployment requires a separate security review, production secret management,
+  HTTPS, access control, and an operational backup plan.
+- The service worker caches an explicit allowlist of small application-shell assets and
+  an offline fallback. It does not cache live pages, CSRF-bearing forms, media, or backup
+  downloads. Creating, editing, syncing, uploading and exporting require the Flask
+  server; offline mode does not provide database access.
 
 ## Tests
 
-Run the isolated temporary-database tests with:
+Run the automated suite from the repository root:
 
 ```powershell
+python -m pip install pytest
 python -m pytest tests
 ```
 
-## Directory structure
+The manual functional and accessibility checklist is in
+[`docs/MANUAL_QA_CHECKLIST.md`](docs/MANUAL_QA_CHECKLIST.md). Its actual-result fields
+are intentionally blank until those checks are performed.
 
-- `main.py`: Flask routes and server-side validation
-- `database_manager.py`: SQLite connections and database operations
-- `database/schema.sql`: Relational schema
-- `database/seed.sql`: Optional demonstration dataset
-- `instance/arcadium.db`: Generated application database
-- `templates/`: Jinja2 application pages
-- `static/`: Styles, JavaScript, manifest, images and icons
-- `tests/`: Database and route tests
-- `docs/`: Original tutorial and extension activities
+## Project files
 
-## Offline limitations
+- `main.py` — Flask routes, validation and security headers
+- `database_manager.py` — SQLite schema initialisation, migrations and data operations
+- `database/` — schema, seed data and migrations
+- `templates/` — accessible Jinja application pages
+- `static/` — styles, JavaScript, manifest, artwork and icons
+- `instance/` — local database and uploaded media; protect and back up separately
+- `tests/` — database, route and integration regression tests
+- `docs/` — original course resources, [data dictionary](docs/DATA_DICTIONARY.md),
+  manual QA checklist and [asset attribution](docs/ASSET_ATTRIBUTION.md)
 
-The service worker caches the application shell and previously fetched catalogue pages
-and assets. It does not run Flask or SQLite in the browser. Form submissions and other
-state-changing operations require an active server and are disabled or clearly
-unavailable while offline.
-
-## Assets
-
-The Arcadium logo and cover placeholder are original local SVG assets. PWA PNG icons are
-generated representations of the same original geometric logo. No external game artwork
-is hotlinked. See `docs/ASSET_ATTRIBUTION.md` for the attribution record.
-
-## Phase 2 item collections
-
-Arcadium now includes game-specific item collections:
-
-- 32 optional demonstration items
-- Item CRUD, favourites and quantity tracking
-- Search, game, category, rarity, status and favourite filters
-- Item sorting, grid/list views and two-to-three item comparison
-- Optional custom item attributes
-- Collection statistics in the dashboard and game detail pages
-- Item-related foreign-key protection
-
-Apply the migration with:
-
-```powershell
-python -c "import database_manager as db; db.initialise_database()"
-```
-
-A pre-migration copy is stored at `instance/arcadium.phase1-backup.db`.
-
-Seed optional demonstration items with:
-
-```powershell
-python -c "exec('import database_manager as db\nwith db.get_connection() as connection:\n    connection.executescript(open(\"database/seed_items.sql\", encoding=\"utf-8\").read())')"
-```
-
-Prefer the migration script pattern from `database_manager.initialise_database()`,
-which also creates the item tables on every reproducible initialisation.
-
-## Future roadmap
-
-Additional platform integrations, XP, levels and platform-wide badges can be added after
-the Steam data path is validated.
+Artwork ownership and licence notes are recorded in
+[`docs/ASSET_ATTRIBUTION.md`](docs/ASSET_ATTRIBUTION.md). Do not assume that locally
+supplied game covers are licensed for redistribution.
