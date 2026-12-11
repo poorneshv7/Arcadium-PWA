@@ -10,7 +10,8 @@ under `docs/`.
 - Create, view and delete games
 - Track status, ratings, playtime and favourites
 - Attach screenshots and supported video recordings to games
-- Display platform-synced game achievements and recent unlock activity when a provider is connected
+- Sync official Steam achievements and recent unlock activity for mapped games
+- Show Steam review summaries and link to official Steam demo pages when available
 - Combined search, genre, platform, status and rating filters
 - Sorting and a grid/list catalogue view
 - Database-derived overview statistics
@@ -55,10 +56,30 @@ under `docs/`.
 Database initialisation does not erase existing records. The demonstration seed uses
 `INSERT OR IGNORE`, so it can be run repeatedly without duplicating catalogue entries.
 Achievement records are read-only in the interface; a verified platform integration is
-needed before Arcadium can import official achievements. Previously generated sample
-records are removed by migration 006 rather than presented as real unlocks. Game media
-is stored locally under `instance/uploads/games`, with a 100 MB per-upload limit and
-supported image/video formats shown on the game detail page.
+needed before Arcadium can import official achievements. Migration 006 removes generated
+sample records rather than presenting them as real unlocks. Game media is stored locally
+under `instance/uploads/games`, with a 100 MB per-upload limit and supported image/video
+formats shown on the game detail page.
+
+### Steam integration
+
+Arcadium uses Steam's Web API for achievement definitions and a player's unlock state.
+To enable this, add your 17-digit SteamID64 in **Settings**, then configure a Steam Web
+API key in the server environment before starting Flask. For PowerShell:
+
+```powershell
+$env:STEAM_WEB_API_KEY = "your-key"
+python main.py
+```
+
+The key is never entered in the web form or stored in SQLite. Keep the Steam profile and
+game details public for achievement sync. On a mapped game's detail page, use **Sync
+official Steam achievements** to import only achievements returned by Steam. Use
+**Refresh Steam store data** to retrieve review summaries and official demo associations.
+Demo links open Steam's store page; Arcadium does not host or download game files. Steam
+review recommendations are shown separately from the player's personal 1-to-10 rating.
+Titles without a verified Steam app ID, or without Steam achievement data, remain
+unavailable rather than receiving invented records.
 
 ## Tests
 
@@ -124,4 +145,5 @@ which also creates the item tables on every reproducible initialisation.
 
 ## Future roadmap
 
-Achievement tracking, XP, levels and platform-wide badges remain outside Phase 2.
+Additional platform integrations, XP, levels and platform-wide badges can be added after
+the Steam data path is validated.

@@ -1,4 +1,5 @@
 import os
+import re
 import secrets
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
@@ -11,6 +12,12 @@ import sqlite3
 from werkzeug.utils import secure_filename
 
 import database_manager as db
+from steam_integration import (
+    SteamIntegrationError,
+    get_player_achievements,
+    get_review_summary,
+    get_store_details,
+)
 
 
 app = Flask(__name__)
@@ -308,10 +315,85 @@ def game_detail(game_id):
     collection = db.get_game_collection(game_id)
     achievements = db.get_game_achievements(game_id)
     media = db.get_game_media(game_id)
+    steam_id_configured = bool(db.get_app_settings()["steam_id"].strip())
+    steam_api_key_configured = bool(
+        os.environ.get("STEAM_WEB_API_KEY", "").strip()
+    )
     return render_template(
         "game_detail.html", game=game, collection=collection,
         achievements=achievements, media=media,
+        steam_id_configured=steam_id_configured,
+        steam_api_key_configured=steam_api_key_configured,
     )
+
+
+@app.route("/games/<int:game_id>/steam-store-sync", methods=["POST"])
+def steam_store_sync(game_id):
+    game = db.get_game(game_id)
+    if not game:
+        abort(404)
+    if not game["steam_app_id"]:
+        flash("This game has no verified Steam store listing.", "error")
+        return redirect(url_for("game_detail", game_id=game_id))
+    try:
+        demo_app_id = get_store_details(game["steam_app_id"])
+    except SteamIntegrationError as error:
+        flash(str(error), "error")
+        return redirect(url_for("game_detail", game_id=game_id))
+
+    db.update_steam_store_details(game_id, demo_app_id)
+    try:
+        summary = get_review_summary(game["steam_app_id"])
+    except SteamIntegrationError as error:
+        app.logger.warning(
+            "Steam review summary unavailable for app %s: %s",
+            game["steam_app_id"],
+            error,
+        )
+        flash(
+            "Steam store details were refreshed, but its review summary was "
+            f"unavailable: {error}",
+            "error",
+        )
+    else:
+        db.update_steam_review_summary(game_id, summary)
+        flash("Steam store details and review summary were refreshed.", "success")
+    return redirect(url_for("game_detail", game_id=game_id))
+
+
+@app.route("/games/<int:game_id>/steam-achievements-sync", methods=["POST"])
+def steam_achievements_sync(game_id):
+    game = db.get_game(game_id)
+    if not game:
+        abort(404)
+    if not game["steam_app_id"]:
+        flash("This game has no verified Steam listing.", "error")
+        return redirect(url_for("game_detail", game_id=game_id))
+    steam_id = db.get_app_settings()["steam_id"].strip()
+    api_key = os.environ.get("STEAM_WEB_API_KEY", "").strip()
+    if not steam_id:
+        flash("Add your SteamID64 in Settings before syncing achievements.", "error")
+        return redirect(url_for("settings"))
+    if not api_key:
+        flash(
+            "Set STEAM_WEB_API_KEY in the server environment and restart Arcadium. "
+            "The API key is never entered into or stored by the app.",
+            "error",
+        )
+        return redirect(url_for("game_detail", game_id=game_id))
+    try:
+        achievements = get_player_achievements(
+            game["steam_app_id"], steam_id, api_key
+        )
+    except SteamIntegrationError as error:
+        flash(str(error), "error")
+    else:
+        total, unlocked = db.sync_steam_achievements(game_id, achievements)
+        flash(
+            f"Synced {total} official Steam achievements; {unlocked} unlocked.",
+            "success",
+        )
+    return redirect(url_for("game_detail", game_id=game_id))
 
 
 @app.route("/games/<int:game_id>/media", methods=["POST"])
@@ -581,10 +663,22 @@ def item_compare():
 def settings():
     if request.method == "POST":
         display_name = (request.form.get("display_name") or "Player").strip()
+        steam_id = (request.form.get("steam_id") or "").strip()
         if len(display_name) > 40:
             flash("Display name must be 40 characters or fewer.", "error")
             return render_template(
-                "settings.html", settings=db.get_app_settings()
+                "settings.html", settings=db.get_app_settings(),
+                steam_api_key_configured=bool(
+                    os.environ.get("STEAM_WEB_API_KEY", "").strip()
+                ),
+            ), 400
+        if steam_id and not re.fullmatch(r"\d{17}", steam_id):
+            flash("SteamID64 must contain exactly 17 digits.", "error")
+            return render_template(
+                "settings.html", settings=db.get_app_settings(),
+                steam_api_key_configured=bool(
+                    os.environ.get("STEAM_WEB_API_KEY", "").strip()
+                ),
             ), 400
         library_view = request.form.get("library_view") or "grid"
         if library_view not in ("grid", "list"):
@@ -595,10 +689,17 @@ def settings():
             "compact_cards": "1" if request.form.get("compact_cards") else "0",
             "reduce_motion": "1" if request.form.get("reduce_motion") else "0",
             "show_recent_activity": "1" if request.form.get("show_recent_activity") else "0",
+            "steam_id": steam_id,
         })
         flash("Settings saved.", "success")
         return redirect(url_for("settings"))
-    return render_template("settings.html", settings=db.get_app_settings())
+    return render_template(
+        "settings.html",
+        settings=db.get_app_settings(),
+        steam_api_key_configured=bool(
+            os.environ.get("STEAM_WEB_API_KEY", "").strip()
+        ),
+    )
 
 
 @app.route("/offline")

@@ -52,6 +52,20 @@
   </section>
 
   <section class="settings-section">
+    <div class="settings-heading">{{ icon('gamepad-2') }}<div><h2>Steam integration</h2><p>Import verified achievements and display official Steam store information.</p></div></div>
+    <div class="field">
+      <label for="steam_id">SteamID64</label>
+      <input id="steam_id" name="steam_id" inputmode="numeric" pattern="[0-9]{17}" maxlength="17" value="{{ settings.steam_id }}" aria-describedby="steam-id-help">
+      <small id="steam-id-help">Enter your 17-digit SteamID64. Your Steam profile and game details must be public for achievement sync.</small>
+    </div>
+    <p class="muted">
+      Web API key status:
+      <strong>{{ 'Configured on this server' if steam_api_key_configured else 'Not configured' }}</strong>
+    </p>
+    <p class="muted">Set <code>STEAM_WEB_API_KEY</code> as a server environment variable to enable achievement sync. Do not paste the key here or commit it to source control.</p>
+  </section>
+
+  <section class="settings-section">
     <div class="settings-heading">{{ icon('wifi') }}<div><h2>Connection and PWA</h2><p>Installation and offline cache controls.</p></div></div>
     <div class="settings-actions">
       <button class="button" id="settings-install" type="button" hidden>{{ icon('download') }} <span>Install Arcadium</span></button>

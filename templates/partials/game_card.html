@@ -13,5 +13,8 @@
       <span class="status status--{{ game.status|lower }}">{{ game.status }}</span>
       {% if game.rating is not none %}<span class="rating" aria-label="Personal rating {{ '%.1f'|format(game.rating) }} out of 10">{{ '%.1f'|format(game.rating) }}/10</span>{% endif %}
     </div>
+    {% if game.demo_app_id %}
+    <a class="button button--text" href="https://store.steampowered.com/app/{{ game.demo_app_id }}/" target="_blank" rel="noopener noreferrer">Download demo</a>
+    {% endif %}
   </div>
 </article>

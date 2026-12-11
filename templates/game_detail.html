@@ -39,6 +39,34 @@
       </table>
     </section>
 
+    {% if game.steam_app_id %}
+    <section class="detail-section steam-game-section" aria-labelledby="steam-game-heading">
+      <div class="section-heading">
+        <div><h2 id="steam-game-heading">Steam</h2><p class="muted">Official store information from Steam.</p></div>
+      </div>
+      <p><a href="{{ game.store_url }}" target="_blank" rel="noopener noreferrer">Open Steam store page</a></p>
+      {% if game.demo_app_id %}
+      <p><a class="button button--primary" href="https://store.steampowered.com/app/{{ game.demo_app_id }}/" target="_blank" rel="noopener noreferrer">{{ icon('download') }} Download demo</a></p>
+      {% else %}
+      <p class="muted">No official Steam demo is listed for this game.</p>
+      {% endif %}
+      {% if game.review_total is not none %}
+      <p>
+        Steam reviews:
+        {% if game.review_score is not none %}<strong>{{ '%.1f'|format(game.review_score) }}% positive</strong>{% endif %}
+        ({{ game.review_positive }} positive of {{ game.review_total }} total)
+        {% if game.review_synced_at %}<small>Updated {{ game.review_synced_at.replace('T', ' ')[:16] }} UTC</small>{% endif %}
+      </p>
+      {% else %}
+      <p class="muted">Steam review summary has not been synced.</p>
+      {% endif %}
+      <form method="post" action="{{ url_for('steam_store_sync', game_id=game.game_id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="button" type="submit" data-state-changing>{{ icon('rotate-ccw') }} Refresh Steam store data</button>
+      </form>
+    </section>
+    {% endif %}
+
     <section class="detail-section game-media-section" aria-labelledby="game-media-heading">
       <div class="section-heading">
         <div><h2 id="game-media-heading">Screenshots and recordings</h2><p class="muted">Add screenshots or short video recordings for this game.</p></div>
@@ -78,9 +106,19 @@
 
     <section class="detail-section achievement-tracking" aria-labelledby="achievement-heading">
       <div class="section-heading">
-        <div><h2 id="achievement-heading">Achievement tracking</h2><p class="muted">Achievements will be populated by a connected game platform.</p></div>
+        <div><h2 id="achievement-heading">Achievement tracking</h2><p class="muted">Only official achievements synced from a supported platform are shown.</p></div>
         <strong>{{ achievements|selectattr('unlocked_at')|list|length }}/{{ achievements|length }} unlocked</strong>
       </div>
+      {% if game.steam_app_id %}
+      {% if steam_id_configured and steam_api_key_configured %}
+      <form method="post" action="{{ url_for('steam_achievements_sync', game_id=game.game_id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="button" type="submit" data-state-changing>{{ icon('rotate-ccw') }} Sync official Steam achievements</button>
+      </form>
+      {% else %}
+      <p class="muted">Connect Steam in <a href="{{ url_for('settings') }}">Settings</a> to sync achievements.</p>
+      {% endif %}
+      {% endif %}
       {% if achievements %}
       <ul class="achievement-tracking-list">
         {% for achievement in achievements %}
@@ -89,12 +127,13 @@
             <strong>{{ achievement.title }}</strong>
             {% if achievement.description %}<p>{{ achievement.description }}</p>{% endif %}
             {% if achievement.unlocked_at %}<small>Unlocked {{ achievement.unlocked_at.replace('T', ' ')[:16] }} UTC</small>{% else %}<small>Not unlocked</small>{% endif %}
+            {% if achievement.source == 'steam' %}<small>Synced from Steam</small>{% endif %}
           </div>
         </li>
         {% endfor %}
       </ul>
       {% else %}
-      <p class="muted">No platform achievements are connected for this game yet.</p>
+      <p class="muted">No verified platform achievements are connected for this game yet.</p>
       {% endif %}
     </section>
   </article>

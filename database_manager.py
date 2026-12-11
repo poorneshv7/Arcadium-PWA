@@ -14,6 +14,26 @@ SETTINGS_MIGRATION_PATH = BASE_DIR / "database" / "migrations" / "003_app_settin
 ACHIEVEMENTS_MIGRATION_PATH = BASE_DIR / "database" / "migrations" / "004_achievements.sql"
 GAME_MEDIA_MIGRATION_PATH = BASE_DIR / "database" / "migrations" / "005_game_media.sql"
 REMOVE_SAMPLE_ACHIEVEMENTS_MIGRATION_PATH = BASE_DIR / "database" / "migrations" / "006_remove_sample_achievements.sql"
+STEAM_INTEGRATION_MIGRATION_PATH = BASE_DIR / "database" / "migrations" / "007_steam_integration.sql"
+
+STEAM_GAME_LINKS = (
+    (2, "Terraria", 105600),
+    (6, "Forza Horizon 5", 1551360),
+    (12, "Trackmania", 2225070),
+    (13, "Euro Truck Simulator 2", 227300),
+    (17, "Cyberpunk 2077", 1091500),
+    (18, "Stray", 1332010),
+    (20, "Apex Legends", 1172470),
+    (21, "Overwatch", 2357570),
+    (22, "Marvel Rivals", 2767030),
+    (24, "Warframe", 230410),
+    (25, "Elden Ring", 1245620),
+    (26, "Red Dead Redemption 2", 1174180),
+    (28, "Grand Theft Auto V", 271590),
+    (29, "Counter-Strike 2", 730),
+    (30, "Dota 2", 570),
+    (31, "Rainbow Six Extraction", 2379390),
+)
 
 
 @contextmanager
@@ -49,8 +69,47 @@ def initialise_database(database_path=None, seed=False):
             connection.executescript(
                 REMOVE_SAMPLE_ACHIEVEMENTS_MIGRATION_PATH.read_text(encoding="utf-8")
             )
+        if STEAM_INTEGRATION_MIGRATION_PATH.exists():
+            connection.executescript(
+                STEAM_INTEGRATION_MIGRATION_PATH.read_text(encoding="utf-8")
+            )
+        achievement_columns = {
+            row["name"] for row in connection.execute("PRAGMA table_info(achievements)")
+        }
+        if "source" not in achievement_columns:
+            connection.execute(
+                "ALTER TABLE achievements ADD COLUMN source TEXT NOT NULL DEFAULT 'legacy'"
+            )
+        if "provider_key" not in achievement_columns:
+            connection.execute("ALTER TABLE achievements ADD COLUMN provider_key TEXT")
+        connection.execute(
+            "CREATE INDEX IF NOT EXISTS idx_achievements_source "
+            "ON achievements(game_id, source)"
+        )
+        for game_id, title, app_id in STEAM_GAME_LINKS:
+            connection.execute(
+                "INSERT OR IGNORE INTO game_steam_data (game_id, app_id, store_url) "
+                "SELECT game_id, ?, ? FROM games WHERE game_id=? AND title=?",
+                (
+                    app_id,
+                    f"https://store.steampowered.com/app/{app_id}/",
+                    game_id,
+                    title,
+                ),
+            )
         if seed:
             connection.executescript(SEED_PATH.read_text(encoding="utf-8"))
+            for game_id, title, app_id in STEAM_GAME_LINKS:
+                connection.execute(
+                    "INSERT OR IGNORE INTO game_steam_data (game_id, app_id, store_url) "
+                    "SELECT game_id, ?, ? FROM games WHERE game_id=? AND title=?",
+                    (
+                        app_id,
+                        f"https://store.steampowered.com/app/{app_id}/",
+                        game_id,
+                        title,
+                    ),
+                )
 
 
 def get_genres(database_path=None):
@@ -76,6 +135,7 @@ def get_app_settings(database_path=None):
         "compact_cards": "1",
         "reduce_motion": "0",
         "show_recent_activity": "1",
+        "steam_id": "",
     }
     settings.update({row["key"]: row["value"] for row in rows})
     return settings
@@ -84,7 +144,7 @@ def get_app_settings(database_path=None):
 def save_app_settings(values, database_path=None):
     allowed = {
         "display_name", "library_view", "compact_cards",
-        "reduce_motion", "show_recent_activity",
+        "reduce_motion", "show_recent_activity", "steam_id",
     }
     with get_connection(database_path) as connection:
         for key, value in values.items():
@@ -135,10 +195,12 @@ def list_games(database_path=None, search="", genre_id=None, platform_id=None,
     where_sql = (" WHERE " + " AND ".join(clauses)) if clauses else ""
     order_sql = SORT_OPTIONS.get(sort, SORT_OPTIONS["title-asc"])[0]
     sql = (
-        "SELECT g.*, ge.name AS genre_name, p.name AS platform_name "
+        "SELECT g.*, ge.name AS genre_name, p.name AS platform_name, "
+        "sd.app_id AS steam_app_id, sd.demo_app_id "
         "FROM games g "
         "JOIN genres ge ON ge.genre_id = g.genre_id "
-        "JOIN platforms p ON p.platform_id = g.platform_id"
+        "JOIN platforms p ON p.platform_id = g.platform_id "
+        "LEFT JOIN game_steam_data sd ON sd.game_id = g.game_id"
         f"{where_sql} ORDER BY {order_sql}"
     )
     with get_connection(database_path) as connection:
@@ -148,17 +210,102 @@ def list_games(database_path=None, search="", genre_id=None, platform_id=None,
 def get_game(game_id, database_path=None):
     with get_connection(database_path) as connection:
         return connection.execute(
-            "SELECT g.*, ge.name AS genre_name, p.name AS platform_name "
+            "SELECT g.*, ge.name AS genre_name, p.name AS platform_name, "
+            "sd.app_id AS steam_app_id, sd.demo_app_id, sd.store_url, "
+            "sd.review_total, sd.review_positive, sd.review_negative, "
+            "sd.review_score, sd.review_synced_at, sd.store_synced_at "
             "FROM games g JOIN genres ge ON ge.genre_id = g.genre_id "
             "JOIN platforms p ON p.platform_id = g.platform_id "
+            "LEFT JOIN game_steam_data sd ON sd.game_id = g.game_id "
             "WHERE g.game_id = ?", (game_id,)
         ).fetchone()
+
+
+def update_steam_store_details(game_id, demo_app_id, database_path=None):
+    with get_connection(database_path) as connection:
+        connection.execute(
+            "UPDATE game_steam_data SET demo_app_id=?, "
+            "store_synced_at=strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE game_id=?",
+            (demo_app_id, game_id),
+        )
+
+
+def update_steam_review_summary(game_id, summary, database_path=None):
+    with get_connection(database_path) as connection:
+        connection.execute(
+            "UPDATE game_steam_data SET review_total=?, review_positive=?, "
+            "review_negative=?, review_score=?, "
+            "review_synced_at=strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE game_id=?",
+            (
+                summary["total"],
+                summary["positive"],
+                summary["negative"],
+                summary["score"],
+                game_id,
+            ),
+        )
+
+
+def sync_steam_achievements(game_id, achievements, database_path=None):
+    unlocked_count = 0
+    with get_connection(database_path) as connection:
+        current_keys = {
+            row["provider_key"]
+            for row in connection.execute(
+                "SELECT provider_key FROM achievements "
+                "WHERE game_id=? AND source='steam'",
+                (game_id,),
+            )
+        }
+        received_keys = set()
+        for achievement in achievements:
+            provider_key = achievement["provider_key"]
+            received_keys.add(provider_key)
+            connection.execute(
+                "INSERT INTO achievements "
+                "(game_id, title, description, is_demo, source, provider_key) "
+                "VALUES (?, ?, ?, 0, 'steam', ?) "
+                "ON CONFLICT(game_id, title) DO UPDATE SET "
+                "description=excluded.description, is_demo=0, source='steam', "
+                "provider_key=excluded.provider_key",
+                (
+                    game_id,
+                    achievement["title"],
+                    achievement["description"],
+                    provider_key,
+                ),
+            )
+            row = connection.execute(
+                "SELECT achievement_id FROM achievements "
+                "WHERE game_id=? AND title=?",
+                (game_id, achievement["title"]),
+            ).fetchone()
+            if achievement["unlocked_at"]:
+                unlocked_count += 1
+                connection.execute(
+                    "INSERT INTO achievement_unlocks (achievement_id, unlocked_at) "
+                    "VALUES (?, ?) ON CONFLICT(achievement_id) DO UPDATE SET "
+                    "unlocked_at=excluded.unlocked_at",
+                    (row["achievement_id"], achievement["unlocked_at"]),
+                )
+            else:
+                connection.execute(
+                    "DELETE FROM achievement_unlocks WHERE achievement_id=?",
+                    (row["achievement_id"],),
+                )
+        for provider_key in current_keys - received_keys:
+            connection.execute(
+                "DELETE FROM achievements WHERE game_id=? AND source='steam' "
+                "AND provider_key=?",
+                (game_id, provider_key),
+            )
+    return len(achievements), unlocked_count
 
 
 def get_game_achievements(game_id, database_path=None):
     with get_connection(database_path) as connection:
         return connection.execute(
-            "SELECT a.achievement_id, a.title, a.description, a.is_demo, "
+            "SELECT a.achievement_id, a.title, a.description, a.is_demo, a.source, "
             "u.unlocked_at FROM achievements a "
             "LEFT JOIN achievement_unlocks u ON u.achievement_id=a.achievement_id "
             "WHERE a.game_id=? ORDER BY u.unlocked_at IS NULL, u.unlocked_at DESC, a.title COLLATE NOCASE",

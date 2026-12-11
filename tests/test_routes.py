@@ -94,11 +94,25 @@ def test_settings_page_and_save(client):
         "compact_cards": "on",
         "reduce_motion": "on",
         "show_recent_activity": "on",
+        "steam_id": "76561198000000000",
     })
     assert response.status_code == 302
     settings = db.get_app_settings()
     assert settings["display_name"] == "Arcadium Player"
     assert settings["library_view"] == "list"
+    assert settings["steam_id"] == "76561198000000000"
+    assert b"Steam integration" in client.get("/settings").data
+
+
+def test_settings_reject_invalid_steam_id(client):
+    token = csrf_token(client)
+    response = client.post("/settings", data={
+        "csrf_token": token,
+        "display_name": "Player",
+        "steam_id": "not-a-steamid",
+    })
+    assert response.status_code == 400
+    assert b"SteamID64 must contain exactly 17 digits." in response.data
 
 
 def test_lucide_sprite_and_icon_usage(client):
@@ -121,7 +135,7 @@ def test_achievement_tracking_routes_and_home_progress(client):
     response = client.get(f"/games/{game_id}")
     assert response.status_code == 200
     assert b"Achievement tracking" in response.data
-    assert b"No platform achievements are connected" in response.data
+    assert b"No verified platform achievements are connected" in response.data
     assert b"Add achievement" not in response.data
     assert b"Mark unlocked" not in response.data
     assert client.post(
@@ -141,6 +155,79 @@ def test_game_info_table_has_icons_and_no_reviews(client):
     assert b"game-info-label--developer" in response.data
     assert b"Personal review" not in response.data
     assert b"Edit game" not in response.data
+
+
+def test_steam_store_sync_displays_only_returned_data(client, monkeypatch):
+    token = csrf_token(client)
+    monkeypatch.setattr(main, "get_store_details", lambda _app_id: 12345)
+    monkeypatch.setattr(
+        main,
+        "get_review_summary",
+        lambda _app_id: {
+            "total": 12,
+            "positive": 9,
+            "negative": 3,
+            "score": 75.0,
+        },
+    )
+    response = client.post(
+        "/games/2/steam-store-sync",
+        data={"csrf_token": token},
+    )
+    assert response.status_code == 302
+    game = db.get_game(2)
+    assert game["demo_app_id"] == 12345
+    assert game["review_total"] == 12
+    assert game["review_positive"] == 9
+    assert b"75.0% positive" in client.get("/games/2").data
+    assert b"Download demo" in client.get("/library").data
+
+
+def test_steam_achievement_sync_imports_provider_data(client, monkeypatch):
+    token = csrf_token(client)
+    db.save_app_settings({"steam_id": "76561198000000000"})
+    monkeypatch.setenv("STEAM_WEB_API_KEY", "test-key")
+    monkeypatch.setattr(
+        main,
+        "get_player_achievements",
+        lambda _app_id, _steam_id, _api_key: [
+            {
+                "provider_key": "ACH_WIN",
+                "title": "First victory",
+                "description": "Win a match.",
+                "unlocked_at": "2025-01-02T03:04:05Z",
+            },
+            {
+                "provider_key": "ACH_LOCKED",
+                "title": "Future challenge",
+                "description": None,
+                "unlocked_at": None,
+            },
+        ],
+    )
+    response = client.post(
+        "/games/2/steam-achievements-sync",
+        data={"csrf_token": token},
+    )
+    assert response.status_code == 302
+    achievements = db.get_game_achievements(2)
+    by_title = {item["title"]: item for item in achievements}
+    assert by_title["First victory"]["source"] == "steam"
+    assert by_title["First victory"]["unlocked_at"] == "2025-01-02T03:04:05Z"
+    assert by_title["Future challenge"]["unlocked_at"] is None
+
+
+def test_steam_achievement_sync_requires_local_api_key(client, monkeypatch):
+    token = csrf_token(client)
+    monkeypatch.delenv("STEAM_WEB_API_KEY", raising=False)
+    db.save_app_settings({"steam_id": "76561198000000000"})
+    response = client.post(
+        "/games/2/steam-achievements-sync",
+        data={"csrf_token": token},
+        follow_redirects=True,
+    )
+    assert response.status_code == 200
+    assert b"Set STEAM_WEB_API_KEY in the server environment" in response.data
 
 
 def test_game_media_upload_serve_and_delete(client):
