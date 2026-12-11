@@ -21,8 +21,8 @@ local or trusted development use, not direct exposure to the public internet.
   provide the required public data.
 - Review verified Steam achievements, Arcadium milestones, local friend comparisons,
   recorded play sessions and library statistics.
-- Use a command search, keyboard-accessible responsive navigation, accessibility
-  preferences and an offline page.
+- Use a command search, keyboard-accessible responsive navigation, automatic/desktop/
+  mobile interface layouts, accessibility preferences and an offline page.
 - Export database records as JSON from Settings.
 - Keep item-collection tables and routes for existing data; item collections are not a
   primary navigation destination.

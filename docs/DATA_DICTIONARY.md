@@ -215,5 +215,6 @@ primary navigation destination.
 | `value` | TEXT | Not null | No length constraint |
 
 The server-only Steam Web API key is read from the environment and is not stored in this
-table. Other local settings, including the SteamID64 and accessibility preferences, may
-be stored here and are included in the JSON data export.
+table. Other local settings, including the SteamID64, interface layout
+(`automatic`/`desktop`/`mobile`) and accessibility preferences, may be stored here and
+are included in the JSON data export.
