@@ -77,3 +77,21 @@ def test_missing_game_and_invalid_csrf(client):
 def test_combined_filters_and_invalid_sort(client):
     response = client.get("/library?q=mine&genre=8&platform=1&status=Playing&sort=not-valid")
     assert response.status_code == 200
+
+
+def test_settings_page_and_save(client):
+    token = csrf_token(client)
+    response = client.get("/settings")
+    assert response.status_code == 200
+    response = client.post("/settings", data={
+        "csrf_token": token,
+        "display_name": "Arcadium Player",
+        "library_view": "list",
+        "compact_cards": "on",
+        "reduce_motion": "on",
+        "show_recent_activity": "on",
+    })
+    assert response.status_code == 302
+    settings = db.get_app_settings()
+    assert settings["display_name"] == "Arcadium Player"
+    assert settings["library_view"] == "list"

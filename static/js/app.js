@@ -5,7 +5,7 @@ function updateConnectionStatus() {
   const online = navigator.onLine;
   if (onlineStatus) {
     onlineStatus.classList.toggle("offline", !online);
-    onlineStatus.lastChild.textContent = online ? " Online" : " Offline";
+    onlineStatus.setAttribute("aria-label", online ? "Online" : "Offline");
   }
   if (offlineBanner) offlineBanner.hidden = online;
   document.querySelectorAll("[data-state-changing]").forEach((element) => {
@@ -66,6 +66,37 @@ window.addEventListener("appinstalled", () => {
   installPrompt = null;
   if (installButton) installButton.hidden = true;
 });
+
+const settingsInstall = document.getElementById("settings-install");
+if (settingsInstall) {
+  if ("beforeinstallprompt" in window) settingsInstall.hidden = false;
+  settingsInstall.addEventListener("click", async () => {
+    if (!installPrompt) return;
+    installPrompt.prompt();
+    await installPrompt.userChoice;
+    installPrompt = null;
+    settingsInstall.hidden = true;
+  });
+}
+window.addEventListener("beforeinstallprompt", () => {
+  if (settingsInstall) settingsInstall.hidden = false;
+});
+
+const clearPwaCache = document.getElementById("clear-pwa-cache");
+if (clearPwaCache) {
+  clearPwaCache.addEventListener("click", async () => {
+    if (!navigator.serviceWorker.controller) {
+      alert("No active Arcadium cache was found.");
+      return;
+    }
+    const registration = await navigator.serviceWorker.getRegistration();
+    await Promise.all((await caches.keys())
+      .filter((name) => name.startsWith("arcadium-"))
+      .map((name) => caches.delete(name)));
+    if (registration) await registration.update();
+    alert("Arcadium cache cleared. Reload the page to restore the cache.");
+  });
+}
 
 const itemViewToggle = document.getElementById("item-view-toggle");
 const itemGrid = document.getElementById("item-grid");
