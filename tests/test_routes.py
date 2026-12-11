@@ -1,4 +1,5 @@
 from io import BytesIO
+import json
 import pytest
 import database_manager as db
 import main
@@ -87,12 +88,17 @@ def test_settings_page_and_save(client):
     token = csrf_token(client)
     response = client.get("/settings")
     assert response.status_code == 200
+    assert b"Accessibility &amp; Appearance" in response.data
+    assert b"Live appearance preview" in response.data
     response = client.post("/settings", data={
         "csrf_token": token,
         "display_name": "Arcadium Player",
         "library_view": "list",
         "compact_cards": "on",
         "reduce_motion": "on",
+        "theme": "light",
+        "text_size": "large",
+        "high_contrast": "on",
         "show_recent_activity": "on",
         "steam_id": "76561198000000000",
     })
@@ -100,8 +106,14 @@ def test_settings_page_and_save(client):
     settings = db.get_app_settings()
     assert settings["display_name"] == "Arcadium Player"
     assert settings["library_view"] == "list"
+    assert settings["theme"] == "light"
+    assert settings["text_size"] == "large"
+    assert settings["high_contrast"] == "1"
     assert settings["steam_id"] == "76561198000000000"
-    assert b"Steam integration" in client.get("/settings").data
+    settings_page = client.get("/settings")
+    assert b"Steam integration" in settings_page.data
+    assert b"Data manager" in settings_page.data
+    assert b'data-theme="light"' in settings_page.data
 
 
 def test_settings_reject_invalid_steam_id(client):
@@ -120,8 +132,108 @@ def test_lucide_sprite_and_icon_usage(client):
     assert response.status_code == 200
     assert b'<symbol id="settings"' in response.data
     assert b'<symbol id="wifi"' in response.data
+    assert b'<symbol id="users"' in response.data
+    assert b'<symbol id="arrow-right"' in response.data
     settings_page = client.get("/settings")
     assert b"lucide-icon--settings" in settings_page.data
+
+
+def test_leaderboard_friend_profiles_are_local_and_ranked(client):
+    token = csrf_token(client)
+    response = client.get("/leaderboard?metric=playtime")
+    assert response.status_code == 200
+    assert b"Local friend profiles" in response.data
+    assert b"Friend totals are shared with you and stored on this device." in response.data
+
+    response = client.post("/friends", data={
+        "csrf_token": token,
+        "display_name": "Alex",
+        "achievement_count": "500",
+        "playtime_minutes": "10000000",
+    })
+    assert response.status_code == 302
+    friend = db.get_friends()[0]
+    assert friend["display_name"] == "Alex"
+    assert db.get_leaderboard("achievements")[0]["display_name"] == "Alex"
+    assert db.get_leaderboard("playtime")[0]["display_name"] == "Alex"
+
+    response = client.post(
+        f"/friends/{friend['friend_id']}/update",
+        data={
+            "csrf_token": token,
+            "display_name": "Alex Updated",
+            "achievement_count": "2",
+            "playtime_minutes": "30",
+        },
+    )
+    assert response.status_code == 302
+    assert db.get_friends()[0]["display_name"] == "Alex Updated"
+    assert client.post(
+        f"/friends/{friend['friend_id']}/delete",
+        data={"csrf_token": token},
+    ).status_code == 302
+    assert db.get_friends() == []
+
+
+def test_statistics_play_sessions_and_pie_chart(client):
+    before = db.get_game(1)["playtime_minutes"]
+    token = csrf_token(client)
+    response = client.get("/statistics")
+    assert response.status_code == 200
+    assert b"Playtime by game" in response.data
+    assert b"Weekly gaming activity" in response.data
+    assert b"conic-gradient" in response.data
+
+    response = client.post("/play-sessions", data={
+        "csrf_token": token,
+        "game_id": "1",
+        "duration_minutes": "60",
+    })
+    assert response.status_code == 302
+    assert db.get_game(1)["playtime_minutes"] == before + 60
+    statistics = db.get_statistics()
+    assert sum(day["minutes"] for day in statistics["weekly_activity"]) == 60
+    assert sum(game["percentage"] for game in statistics["pie_games"]) == pytest.approx(100)
+
+    response = client.post("/play-sessions", data={
+        "csrf_token": token,
+        "game_id": "1",
+        "duration_minutes": "1441",
+    })
+    assert response.status_code == 302
+    assert db.get_game(1)["playtime_minutes"] == before + 60
+
+
+def test_data_manager_exports_json_backup(client):
+    page = client.get("/settings/data")
+    assert page.status_code == 200
+    assert b"Download JSON backup" in page.data
+    response = client.get("/settings/data/export")
+    assert response.status_code == 200
+    assert response.mimetype == "application/json"
+    assert "attachment; filename=" in response.headers["Content-Disposition"]
+    export = json.loads(response.data)
+    assert export["format"] == "arcadium-data-export"
+    assert "games" in export["data"]
+    assert "friends" in export["data"]
+    assert "play_sessions" in export["data"]
+    assert "STEAM_WEB_API_KEY" not in response.data.decode()
+
+
+def test_home_command_palette_and_play_session_form(client):
+    response = client.get("/")
+    assert response.status_code == 200
+    for action in (
+        b"Search games",
+        b"Add game",
+        b"Log play session",
+        b"View achievements",
+        b"Open wishlist",
+        b"View statistics",
+    ):
+        assert action in response.data
+    assert b"Search Arcadium commands" in response.data
+    assert b"play-session-dialog" in response.data
 
 
 def test_achievement_tracking_routes_and_home_progress(client):

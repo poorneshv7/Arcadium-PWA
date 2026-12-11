@@ -1,0 +1,23 @@
+{% extends "layout.html" %}
+{% from "partials/icons.html" import icon %}
+{% block title %}Data manager | Arcadium{% endblock %}
+{% block content %}
+<header class="page-heading">
+  <div>
+    <p class="eyebrow">Settings</p>
+    <h1>Data manager</h1>
+    <p class="muted">Create a portable JSON backup of your Arcadium records.</p>
+  </div>
+  <a class="button" href="{{ url_for('settings') }}">{{ icon('arrow-left') }} Back to settings</a>
+</header>
+
+<section class="data-manager-card" aria-labelledby="data-export-heading">
+  <span class="data-manager-icon">{{ icon('download') }}</span>
+  <div>
+    <h2 id="data-export-heading">Export your data</h2>
+    <p>The backup includes your game library, tracked achievements, collections, preferences, friend profiles and logged play sessions.</p>
+    <p class="muted">Uploaded screenshot and video files are not included; their local file references are. Server-only API keys are never exported. Keep the downloaded file somewhere private.</p>
+    <a class="button button--primary" href="{{ url_for('data_export') }}">{{ icon('download') }} Download JSON backup</a>
+  </div>
+</section>
+{% endblock %}

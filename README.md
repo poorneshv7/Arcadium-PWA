@@ -12,6 +12,11 @@ under `docs/`.
 - Attach screenshots and supported video recordings to games
 - Sync official Steam achievements and recent unlock activity for mapped games
 - Browse earned game and Arcadium achievements grouped by game
+- Compare achievements and playtime with locally maintained friend profiles
+- Review weekly sessions, game playtime distribution and library statistics
+- Log play sessions from the home-page command palette
+- Adjust theme, text scale, contrast and motion preferences
+- Export a JSON backup from Settings
 - Show Steam review summaries and link to official Steam demo pages when available
 - Open game-specific developer/publisher websites and Steam store pages
 - Combined search, genre, platform, status and rating filters
@@ -87,6 +92,18 @@ download game files. Steam review recommendations are shown separately from the 
 personal 1-to-10 rating.
 Titles without a verified Steam app ID, or without Steam achievement data, remain
 unavailable rather than receiving invented records.
+
+### Friends, statistics and data
+
+The leaderboard calculates your totals from your tracked library. Friend names and
+achievement/playtime totals are entered and stored locally; Arcadium does not create
+accounts or sync these profiles with other people. Statistics use the playtime totals
+already recorded for games. The weekly chart includes only sessions entered through
+**Log play session**, so older totals are not assigned invented dates.
+
+The Settings data manager exports a JSON backup of database records, including local
+friend profiles and logged sessions. Uploaded media files and server-only API keys are
+not included. Store the downloaded backup securely.
 
 ## Tests
 

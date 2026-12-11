@@ -7,12 +7,55 @@
     <p class="eyebrow">Today</p>
     <h1>Welcome back, {{ app_settings.display_name }}</h1>
   </div>
-  <form class="quick-search" method="get" action="{{ url_for('library') }}" role="search">
-    {{ icon('search') }}
-    <label class="sr-only" for="quick-search">Search games</label>
-    <input id="quick-search" name="q" type="search" placeholder="Search your library">
-  </form>
 </header>
+
+<section class="command-palette" aria-labelledby="quick-actions-heading">
+  <div class="command-search">
+    {{ icon('search') }}
+    <label class="sr-only" for="command-search">Search Arcadium commands</label>
+    <input id="command-search" type="search" placeholder="Search Arcadium commands..." autocomplete="off" aria-controls="command-actions">
+    <button id="clear-command-search" type="button" aria-label="Clear command search"><kbd>ESC</kbd></button>
+  </div>
+  <p class="eyebrow" id="quick-actions-heading">Quick actions</p>
+  <nav class="command-actions" id="command-actions" aria-label="Quick actions">
+    <a class="command-action" data-command="search games library" href="{{ url_for('library') }}">{{ icon('search') }}<span>Search games</span>{{ icon('arrow-right') }}</a>
+    <a class="command-action" data-command="add game" href="{{ url_for('game_new') }}">{{ icon('plus') }}<span>Add game</span>{{ icon('arrow-right') }}</a>
+    {% if games %}
+    <button class="command-action" data-command="log play session time" id="open-play-session" type="button">{{ icon('clock') }}<span>Log play session</span>{{ icon('arrow-right') }}</button>
+    {% endif %}
+    <a class="command-action" data-command="view achievements" href="{{ url_for('achievements_page') }}">{{ icon('trophy') }}<span>View achievements</span>{{ icon('arrow-right') }}</a>
+    <a class="command-action" data-command="view favourites favorites" href="{{ url_for('library', favourites='1') }}">{{ icon('heart') }}<span>View favourites</span>{{ icon('arrow-right') }}</a>
+    <a class="command-action" data-command="open wishlist" href="{{ url_for('library', status='Wishlist') }}">{{ icon('bookmark') }}<span>Open wishlist</span>{{ icon('arrow-right') }}</a>
+    <a class="command-action" data-command="view statistics" href="{{ url_for('statistics_page') }}">{{ icon('chart-no-axes-combined') }}<span>View statistics</span>{{ icon('arrow-right') }}</a>
+    <a class="command-action" data-command="open settings" href="{{ url_for('settings') }}">{{ icon('settings') }}<span>Open settings</span>{{ icon('arrow-right') }}</a>
+  </nav>
+  <p class="command-empty" id="command-empty" hidden>No matching actions.</p>
+  <p class="command-hint">Filter actions by name, or choose one to continue.</p>
+</section>
+
+{% if games %}
+<dialog class="play-session-dialog" id="play-session-dialog" aria-labelledby="play-session-heading">
+  <form method="post" action="{{ url_for('play_session_create') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="section-heading">
+      <div><p class="eyebrow">Playtime</p><h2 id="play-session-heading">Log a play session</h2></div>
+      <button class="button" id="close-play-session" type="button" aria-label="Close session form">{{ icon('x') }}</button>
+    </div>
+    <div class="field">
+      <label for="session-game">Game</label>
+      <select id="session-game" name="game_id" required>
+        {% for game in games %}<option value="{{ game.game_id }}" {% if dashboard.playing and game.game_id == dashboard.playing[0].game_id %}selected{% endif %}>{{ game.title }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label for="session-minutes">Session length (minutes)</label>
+      <input id="session-minutes" name="duration_minutes" type="number" min="1" max="1440" value="60" required>
+      <small>Adding a session updates the game's total tracked playtime.</small>
+    </div>
+    <button class="button button--primary" type="submit" data-state-changing>{{ icon('save') }} Save session</button>
+  </form>
+</dialog>
+{% endif %}
 
 <section class="summary-bar" aria-label="Library summary">
   <a class="summary-item" href="{{ url_for('library') }}">

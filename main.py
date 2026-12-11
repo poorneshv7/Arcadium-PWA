@@ -1,8 +1,9 @@
 import os
 import re
 import secrets
-from datetime import datetime
+from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
+import json
 from pathlib import Path
 from urllib.parse import quote_plus
 from uuid import uuid4
@@ -235,7 +236,11 @@ def validate_item(form):
 @app.route("/")
 def index():
     dashboard = db.get_dashboard()
-    return render_template("index.html", dashboard=dashboard)
+    return render_template(
+        "index.html",
+        dashboard=dashboard,
+        games=db.list_games(sort="title-asc"),
+    )
 
 
 @app.route("/achievements")
@@ -245,6 +250,132 @@ def achievements_page():
         "achievements.html",
         achievement_groups=achievement_groups,
     )
+
+
+@app.route("/leaderboard")
+def leaderboard_page():
+    metric = request.args.get("metric", "achievements")
+    if metric not in ("achievements", "playtime"):
+        metric = "achievements"
+    leaderboard = db.get_leaderboard(metric)
+    return render_template(
+        "leaderboard.html",
+        metric=metric,
+        leaderboard=leaderboard,
+        podium=leaderboard[:3],
+        remaining=leaderboard[3:],
+        friends=db.get_friends(),
+    )
+
+
+@app.route("/friends", methods=["POST"])
+def friend_create():
+    name = (request.form.get("display_name") or "").strip()
+    achievement_count = parse_optional_integer(request.form.get("achievement_count"))
+    playtime_minutes = parse_optional_integer(request.form.get("playtime_minutes"))
+    if (
+        not name
+        or len(name) > 40
+        or achievement_count is None
+        or playtime_minutes is None
+        or achievement_count < 0
+        or achievement_count > 1_000_000
+        or playtime_minutes < 0
+        or playtime_minutes > 10_000_000
+    ):
+        flash(
+            "Enter a name, up to 1,000,000 achievements and up to 10,000,000 playtime minutes.",
+            "error",
+        )
+        return redirect(url_for("leaderboard_page"))
+    try:
+        db.create_friend(name, achievement_count, playtime_minutes)
+    except sqlite3.IntegrityError:
+        flash("A local friend profile with that name already exists.", "error")
+        return redirect(url_for("leaderboard_page"))
+    flash("Friend profile added. Their totals are stored locally.", "success")
+    return redirect(url_for("leaderboard_page"))
+
+
+@app.route("/friends/<int:friend_id>/update", methods=["POST"])
+def friend_update(friend_id):
+    name = (request.form.get("display_name") or "").strip()
+    achievement_count = parse_optional_integer(request.form.get("achievement_count"))
+    playtime_minutes = parse_optional_integer(request.form.get("playtime_minutes"))
+    if (
+        not name
+        or len(name) > 40
+        or achievement_count is None
+        or playtime_minutes is None
+        or achievement_count < 0
+        or achievement_count > 1_000_000
+        or playtime_minutes < 0
+        or playtime_minutes > 10_000_000
+    ):
+        flash(
+            "Enter a name, up to 1,000,000 achievements and up to 10,000,000 playtime minutes.",
+            "error",
+        )
+        return redirect(url_for("leaderboard_page"))
+    try:
+        updated = db.update_friend(
+            friend_id, name, achievement_count, playtime_minutes
+        )
+    except sqlite3.IntegrityError:
+        flash("A local friend profile with that name already exists.", "error")
+        return redirect(url_for("leaderboard_page"))
+    if not updated:
+        abort(404)
+    flash("Friend profile updated.", "success")
+    return redirect(url_for("leaderboard_page"))
+
+
+@app.route("/friends/<int:friend_id>/delete", methods=["POST"])
+def friend_delete(friend_id):
+    if not db.delete_friend(friend_id):
+        abort(404)
+    flash("Friend profile removed.", "success")
+    return redirect(url_for("leaderboard_page"))
+
+
+@app.route("/statistics")
+def statistics_page():
+    return render_template("statistics.html", statistics=db.get_statistics())
+
+
+@app.route("/play-sessions", methods=["POST"])
+def play_session_create():
+    game_id = parse_optional_integer(request.form.get("game_id"))
+    duration_minutes = parse_optional_integer(request.form.get("duration_minutes"))
+    if (
+        game_id is None
+        or duration_minutes is None
+        or duration_minutes < 1
+        or duration_minutes > 1440
+    ):
+        flash("Choose a game and enter a session duration from 1 to 1440 minutes.", "error")
+        return redirect(url_for("index"))
+    played_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    if not db.log_play_session(game_id, duration_minutes, played_at):
+        abort(404)
+    flash("Play session saved and game playtime updated.", "success")
+    return redirect(url_for("statistics_page"))
+
+
+@app.route("/settings/data")
+def data_manager_page():
+    return render_template("data_manager.html")
+
+
+@app.route("/settings/data/export")
+def data_export():
+    payload = json.dumps(db.export_data(), ensure_ascii=False, indent=2)
+    response = app.response_class(payload, mimetype="application/json")
+    export_date = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    response.headers["Content-Disposition"] = (
+        f'attachment; filename="arcadium-backup-{export_date}.json"'
+    )
+    return response
 
 
 @app.route("/library")
@@ -704,11 +835,20 @@ def settings():
         library_view = request.form.get("library_view") or "grid"
         if library_view not in ("grid", "list"):
             library_view = "grid"
+        theme = request.form.get("theme", "dark")
+        if theme not in ("dark", "light", "system"):
+            theme = "dark"
+        text_size = request.form.get("text_size", "default")
+        if text_size not in ("default", "large", "extra-large"):
+            text_size = "default"
         db.save_app_settings({
             "display_name": display_name or "Player",
             "library_view": library_view,
             "compact_cards": "1" if request.form.get("compact_cards") else "0",
             "reduce_motion": "1" if request.form.get("reduce_motion") else "0",
+            "theme": theme,
+            "text_size": text_size,
+            "high_contrast": "1" if request.form.get("high_contrast") else "0",
             "show_recent_activity": "1" if request.form.get("show_recent_activity") else "0",
             "steam_id": steam_id,
         })

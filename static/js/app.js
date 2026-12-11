@@ -141,3 +141,67 @@ document.querySelectorAll("img").forEach((image) => {
     }
   });
 });
+
+const commandSearch = document.getElementById("command-search");
+const commandActions = Array.from(document.querySelectorAll(".command-action"));
+const commandEmpty = document.getElementById("command-empty");
+if (commandSearch && commandActions.length) {
+  const filterCommands = () => {
+    const query = commandSearch.value.trim().toLocaleLowerCase();
+    let visibleCount = 0;
+    commandActions.forEach((action) => {
+      const matches = `${action.dataset.command} ${action.textContent}`
+        .toLocaleLowerCase()
+        .includes(query);
+      action.hidden = !matches;
+      if (matches) visibleCount += 1;
+    });
+    if (commandEmpty) commandEmpty.hidden = visibleCount > 0;
+  };
+  commandSearch.addEventListener("input", filterCommands);
+  const clearCommandSearch = document.getElementById("clear-command-search");
+  if (clearCommandSearch) {
+    clearCommandSearch.addEventListener("click", () => {
+      commandSearch.value = "";
+      filterCommands();
+      commandSearch.focus();
+    });
+  }
+}
+
+const playSessionDialog = document.getElementById("play-session-dialog");
+const openPlaySession = document.getElementById("open-play-session");
+const closePlaySession = document.getElementById("close-play-session");
+if (playSessionDialog && openPlaySession && closePlaySession) {
+  openPlaySession.addEventListener("click", () => playSessionDialog.showModal());
+  closePlaySession.addEventListener("click", () => playSessionDialog.close());
+}
+
+const appearanceControls = document.querySelectorAll("[data-appearance-control]");
+if (appearanceControls.length) {
+  const appearancePreview = document.getElementById("appearance-preview");
+  const motionPreview = document.getElementById("motion-preview");
+  const appearanceForm = appearanceControls[0].form;
+  const updateAppearancePreview = () => {
+    const theme = appearanceForm.querySelector('input[name="theme"]:checked').value;
+    const textSize = appearanceForm.querySelector('input[name="text_size"]:checked').value;
+    const reduceMotion = appearanceForm.querySelector('[name="reduce_motion"]').checked;
+    const highContrast = appearanceForm.querySelector('[name="high_contrast"]').checked;
+    document.body.dataset.theme = theme;
+    document.body.dataset.textSize = textSize;
+    document.body.classList.toggle("reduce-motion", reduceMotion);
+    document.body.classList.toggle("high-contrast", highContrast);
+    if (appearancePreview) {
+      appearancePreview.dataset.theme = theme;
+      appearancePreview.dataset.textSize = textSize;
+    }
+    if (motionPreview) {
+      motionPreview.textContent = reduceMotion
+        ? "Reduced motion preferences"
+        : "Standard motion preferences";
+    }
+  };
+  appearanceControls.forEach((control) => {
+    control.addEventListener("change", updateAppearancePreview);
+  });
+}

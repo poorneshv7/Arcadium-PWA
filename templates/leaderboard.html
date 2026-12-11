@@ -1,0 +1,87 @@
+{% extends "layout.html" %}
+{% from "partials/icons.html" import icon %}
+{% block title %}Leaderboard | Arcadium{% endblock %}
+{% block content %}
+<header class="page-heading">
+  <div>
+    <p class="eyebrow">Friends and progress</p>
+    <h1>Leaderboard</h1>
+    <p class="muted">Compare tracked achievements and playtime across local friend profiles.</p>
+  </div>
+</header>
+
+<section class="leaderboard-panel" aria-labelledby="leaderboard-heading">
+  <div class="section-heading leaderboard-panel-heading">
+    <div><h2 id="leaderboard-heading">Friends leaderboard</h2><p class="muted">Your totals are calculated from Arcadium. Friend totals are shared with you and stored on this device.</p></div>
+    {{ icon('trophy') }}
+  </div>
+  <nav class="leaderboard-metrics" aria-label="Leaderboard metric">
+    <a class="{{ 'active' if metric == 'achievements' }}" href="{{ url_for('leaderboard_page', metric='achievements') }}">{{ icon('trophy') }} Achievements</a>
+    <a class="{{ 'active' if metric == 'playtime' }}" href="{{ url_for('leaderboard_page', metric='playtime') }}">{{ icon('clock') }} Playtime</a>
+  </nav>
+
+  <div class="leaderboard-podium">
+    {% for player in podium %}
+    <article class="podium-card {{ 'podium-card--first' if player.rank == 1 else 'podium-card--second' if player.rank == 2 else 'podium-card--third' }}">
+      <span class="podium-medal">{{ icon('crown' if player.rank == 1 else 'medal') }}</span>
+      <span class="friend-avatar" aria-hidden="true">{{ player.display_name[:1]|upper }}</span>
+      <strong class="podium-name">{{ player.display_name }}{% if player.is_player %}<span class="sr-only"> (you)</span>{% endif %}</strong>
+      <span class="podium-value">
+        {% if metric == 'achievements' %}{{ player.achievement_count }}{% else %}{{ player.playtime_minutes // 60 }}h {{ player.playtime_minutes % 60 }}m{% endif %}
+      </span>
+      <span class="podium-label">{{ 'Achievements' if metric == 'achievements' else 'Playtime' }}</span>
+      <span class="podium-rank">#{{ player.rank }}</span>
+    </article>
+    {% endfor %}
+  </div>
+
+  {% if remaining %}
+  <ol class="leaderboard-remaining" start="4">
+    {% for player in remaining %}
+    <li>
+      <span class="leaderboard-rank">#{{ player.rank }}</span>
+      {{ icon('user') }}
+      <strong>{{ player.display_name }}</strong>
+      <span class="leaderboard-score">
+        {% if metric == 'achievements' %}{{ player.achievement_count }}{% else %}{{ player.playtime_minutes // 60 }}h {{ player.playtime_minutes % 60 }}m{% endif %}
+        {{ 'achievements' if metric == 'achievements' else 'playtime' }}
+      </span>
+    </li>
+    {% endfor %}
+  </ol>
+  {% endif %}
+</section>
+
+<section class="friend-manager" aria-labelledby="friends-heading">
+  <div class="section-heading"><div><h2 id="friends-heading">Local friend profiles</h2><p class="muted">Add the totals friends have shared with you. These profiles are not synced or visible to other users.</p></div></div>
+  <form class="friend-add-form" method="post" action="{{ url_for('friend_create') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="field"><label for="friend-name">Friend's name</label><input id="friend-name" name="display_name" maxlength="40" required></div>
+    <div class="field"><label for="friend-achievements">Achievements</label><input id="friend-achievements" name="achievement_count" type="number" min="0" max="1000000" value="0" required></div>
+    <div class="field"><label for="friend-playtime">Playtime (minutes)</label><input id="friend-playtime" name="playtime_minutes" type="number" min="0" max="10000000" value="0" required></div>
+    <button class="button button--primary" type="submit" data-state-changing>{{ icon('plus') }} Add friend</button>
+  </form>
+
+  {% if friends %}
+  <div class="friend-profile-list">
+    {% for friend in friends %}
+    <article class="friend-profile">
+      <form class="friend-profile-form" method="post" action="{{ url_for('friend_update', friend_id=friend.friend_id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="field"><label for="friend-name-{{ friend.friend_id }}">Name</label><input id="friend-name-{{ friend.friend_id }}" name="display_name" maxlength="40" value="{{ friend.display_name }}" required></div>
+        <div class="field"><label for="friend-achievements-{{ friend.friend_id }}">Achievements</label><input id="friend-achievements-{{ friend.friend_id }}" name="achievement_count" type="number" min="0" max="1000000" value="{{ friend.achievement_count }}" required></div>
+        <div class="field"><label for="friend-playtime-{{ friend.friend_id }}">Playtime (minutes)</label><input id="friend-playtime-{{ friend.friend_id }}" name="playtime_minutes" type="number" min="0" max="10000000" value="{{ friend.playtime_minutes }}" required></div>
+        <button class="button" type="submit" data-state-changing>{{ icon('save') }} Save</button>
+      </form>
+      <form method="post" action="{{ url_for('friend_delete', friend_id=friend.friend_id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="button button--danger" type="submit" data-confirm="Remove {{ friend.display_name }} from the local leaderboard?" data-state-changing aria-label="Remove {{ friend.display_name }}">{{ icon('trash-2') }}</button>
+      </form>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="empty-state friend-empty">No friend profiles yet. Add a friend’s shared totals to start comparing.</p>
+  {% endif %}
+</section>
+{% endblock %}

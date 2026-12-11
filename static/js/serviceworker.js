@@ -1,7 +1,12 @@
-const CACHE_NAME = "arcadium-shell-v5";
+const CACHE_NAME = "arcadium-shell-v6";
 const CORE_ASSETS = [
   "/",
   "/library",
+  "/achievements",
+  "/leaderboard",
+  "/statistics",
+  "/settings",
+  "/settings/data",
   "/offline",
   "/items",
   "/static/css/style.css",
@@ -34,7 +39,7 @@ self.addEventListener("fetch", (event) => {
   if (event.request.mode === "navigate") {
     event.respondWith(
       fetch(event.request).then((response) => {
-        if (response.ok && (url.pathname === "/" || url.pathname.startsWith("/library") || url.pathname.startsWith("/games/") || url.pathname.startsWith("/items"))) {
+        if (response.ok && (url.pathname === "/" || url.pathname.startsWith("/library") || url.pathname.startsWith("/games/") || url.pathname.startsWith("/items") || url.pathname === "/achievements" || url.pathname === "/leaderboard" || url.pathname === "/statistics" || url.pathname.startsWith("/settings"))) {
           const copy = response.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
         }

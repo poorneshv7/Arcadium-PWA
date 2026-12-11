@@ -17,6 +17,7 @@ REMOVE_SAMPLE_ACHIEVEMENTS_MIGRATION_PATH = BASE_DIR / "database" / "migrations"
 STEAM_INTEGRATION_MIGRATION_PATH = BASE_DIR / "database" / "migrations" / "007_steam_integration.sql"
 GAME_PAGES_MIGRATION_PATH = BASE_DIR / "database" / "migrations" / "008_game_pages_and_achievement_activity.sql"
 REALISTIC_ACHIEVEMENT_NAMES_MIGRATION_PATH = BASE_DIR / "database" / "migrations" / "009_realistic_achievement_names.sql"
+FRIENDS_AND_PLAY_SESSIONS_MIGRATION_PATH = BASE_DIR / "database" / "migrations" / "010_friends_and_play_sessions.sql"
 
 STEAM_GAME_LINKS = (
     (2, "Terraria", 105600),
@@ -340,6 +341,10 @@ def initialise_database(database_path=None, seed=False):
             connection.executescript(
                 REALISTIC_ACHIEVEMENT_NAMES_MIGRATION_PATH.read_text(encoding="utf-8")
             )
+        if FRIENDS_AND_PLAY_SESSIONS_MIGRATION_PATH.exists():
+            connection.executescript(
+                FRIENDS_AND_PLAY_SESSIONS_MIGRATION_PATH.read_text(encoding="utf-8")
+            )
         for game_id, title, app_id in STEAM_GAME_LINKS:
             connection.execute(
                 "INSERT OR IGNORE INTO game_steam_data (game_id, app_id, store_url) "
@@ -472,17 +477,28 @@ def get_app_settings(database_path=None):
         "library_view": "grid",
         "compact_cards": "1",
         "reduce_motion": "0",
+        "theme": "dark",
+        "text_size": "default",
+        "high_contrast": "0",
         "show_recent_activity": "1",
         "steam_id": "",
     }
     settings.update({row["key"]: row["value"] for row in rows})
+    if settings["theme"] not in ("dark", "light", "system"):
+        settings["theme"] = "dark"
+    if settings["text_size"] not in ("default", "large", "extra-large"):
+        settings["text_size"] = "default"
+    settings["high_contrast"] = (
+        "1" if settings["high_contrast"] == "1" else "0"
+    )
     return settings
 
 
 def save_app_settings(values, database_path=None):
     allowed = {
         "display_name", "library_view", "compact_cards",
-        "reduce_motion", "show_recent_activity", "steam_id",
+        "reduce_motion", "theme", "text_size", "high_contrast",
+        "show_recent_activity", "steam_id",
     }
     with get_connection(database_path) as connection:
         for key, value in values.items():
@@ -492,6 +508,217 @@ def save_app_settings(values, database_path=None):
                     "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
                     (key, value),
                 )
+
+
+def create_friend(display_name, achievement_count, playtime_minutes, database_path=None):
+    with get_connection(database_path) as connection:
+        cursor = connection.execute(
+            "INSERT INTO friends(display_name, achievement_count, playtime_minutes) "
+            "VALUES (?, ?, ?)",
+            (display_name, achievement_count, playtime_minutes),
+        )
+        return cursor.lastrowid
+
+
+def update_friend(friend_id, display_name, achievement_count, playtime_minutes,
+                  database_path=None):
+    with get_connection(database_path) as connection:
+        cursor = connection.execute(
+            "UPDATE friends SET display_name=?, achievement_count=?, "
+            "playtime_minutes=?, updated_at=strftime('%Y-%m-%dT%H:%M:%SZ', 'now') "
+            "WHERE friend_id=?",
+            (display_name, achievement_count, playtime_minutes, friend_id),
+        )
+        return cursor.rowcount > 0
+
+
+def delete_friend(friend_id, database_path=None):
+    with get_connection(database_path) as connection:
+        cursor = connection.execute(
+            "DELETE FROM friends WHERE friend_id=?",
+            (friend_id,),
+        )
+        return cursor.rowcount > 0
+
+
+def get_friends(database_path=None):
+    with get_connection(database_path) as connection:
+        return connection.execute(
+            "SELECT friend_id, display_name, achievement_count, playtime_minutes "
+            "FROM friends ORDER BY display_name COLLATE NOCASE"
+        ).fetchall()
+
+
+def get_leaderboard(metric="achievements", database_path=None):
+    if metric not in ("achievements", "playtime"):
+        raise ValueError("Leaderboard metric must be achievements or playtime.")
+    with get_connection(database_path) as connection:
+        player = connection.execute(
+            "SELECT COALESCE((SELECT value FROM app_settings WHERE key='display_name'), "
+            "'Player') AS display_name, "
+            "(SELECT COALESCE(SUM(playtime_minutes), 0) FROM games) AS playtime_minutes, "
+            "(SELECT COUNT(*) FROM achievement_unlocks) AS achievement_count"
+        ).fetchone()
+        friends = connection.execute(
+            "SELECT friend_id, display_name, achievement_count, playtime_minutes "
+            "FROM friends"
+        ).fetchall()
+    entries = [{
+        "friend_id": None,
+        "display_name": player["display_name"],
+        "achievement_count": player["achievement_count"],
+        "playtime_minutes": player["playtime_minutes"],
+        "is_player": True,
+    }]
+    entries.extend(
+        {
+            "friend_id": friend["friend_id"],
+            "display_name": friend["display_name"],
+            "achievement_count": friend["achievement_count"],
+            "playtime_minutes": friend["playtime_minutes"],
+            "is_player": False,
+        }
+        for friend in friends
+    )
+    score_key = "achievement_count" if metric == "achievements" else "playtime_minutes"
+    entries.sort(
+        key=lambda entry: (-entry[score_key], entry["display_name"].casefold())
+    )
+    for rank, entry in enumerate(entries, start=1):
+        entry["rank"] = rank
+    return entries
+
+
+def log_play_session(game_id, duration_minutes, played_at, database_path=None):
+    with get_connection(database_path) as connection:
+        cursor = connection.execute(
+            "UPDATE games SET playtime_minutes=playtime_minutes+?, "
+            "updated_at=strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE game_id=?",
+            (duration_minutes, game_id),
+        )
+        if cursor.rowcount == 0:
+            return False
+        connection.execute(
+            "INSERT INTO play_sessions(game_id, duration_minutes, played_at) "
+            "VALUES (?, ?, ?)",
+            (game_id, duration_minutes, played_at),
+        )
+        return True
+
+
+def get_statistics(database_path=None):
+    today = datetime.now(timezone.utc).date()
+    first_day = today - timedelta(days=6)
+    with get_connection(database_path) as connection:
+        totals = connection.execute(
+            "SELECT COUNT(*) AS game_count, "
+            "COALESCE(SUM(playtime_minutes), 0) AS playtime_minutes, "
+            "SUM(status='Playing') AS playing_count, AVG(rating) AS average_rating "
+            "FROM games"
+        ).fetchone()
+        totals = dict(totals)
+        totals["achievement_count"] = connection.execute(
+            "SELECT COUNT(*) AS count FROM achievement_unlocks"
+        ).fetchone()["count"]
+        session_rows = connection.execute(
+            "SELECT substr(played_at, 1, 10) AS session_day, "
+            "SUM(duration_minutes) AS minutes FROM play_sessions "
+            "WHERE substr(played_at, 1, 10) BETWEEN ? AND ? "
+            "GROUP BY session_day",
+            (first_day.isoformat(), today.isoformat()),
+        ).fetchall()
+        most_played = connection.execute(
+            "SELECT game_id, title, playtime_minutes FROM games "
+            "WHERE playtime_minutes > 0 ORDER BY playtime_minutes DESC, "
+            "title COLLATE NOCASE LIMIT 5"
+        ).fetchall()
+        pie_games = connection.execute(
+            "SELECT game_id, title, playtime_minutes FROM games "
+            "WHERE playtime_minutes > 0 ORDER BY playtime_minutes DESC, "
+            "title COLLATE NOCASE"
+        ).fetchall()
+
+    daily_minutes = {
+        row["session_day"]: row["minutes"] for row in session_rows
+    }
+    weekly_activity = []
+    for offset in range(7):
+        day = first_day + timedelta(days=offset)
+        minutes = daily_minutes.get(day.isoformat(), 0)
+        weekly_activity.append({
+            "date": day.isoformat(),
+            "label": day.strftime("%a"),
+            "minutes": minutes,
+            "bar_height": minutes,
+        })
+    maximum_minutes = max((day["minutes"] for day in weekly_activity), default=0)
+    for day in weekly_activity:
+        day["bar_height"] = (
+            round(day["minutes"] * 100 / maximum_minutes)
+            if maximum_minutes
+            else 0
+        )
+
+    pie_games = [dict(game) for game in pie_games]
+    palette = ("#818CF8", "#38BDF8", "#34D399", "#C084FC", "#FBBF24", "#F472B6")
+    total_minutes = totals["playtime_minutes"]
+    angle = 0.0
+    gradient_segments = []
+    for index, game in enumerate(pie_games):
+        game["percentage"] = (
+            round(game["playtime_minutes"] * 100 / total_minutes, 1)
+            if total_minutes
+            else 0
+        )
+        game["colour"] = palette[index % len(palette)]
+        next_angle = angle + game["playtime_minutes"] * 360 / total_minutes
+        gradient_segments.append(
+            f"{game['colour']} {angle:.2f}deg {next_angle:.2f}deg"
+        )
+        angle = next_angle
+    return {
+        "totals": totals,
+        "weekly_activity": weekly_activity,
+        "most_played": [dict(game) for game in most_played],
+        "pie_games": pie_games,
+        "pie_gradient": (
+            ", ".join(gradient_segments)
+            if gradient_segments
+            else "var(--surface-raised) 0deg 360deg"
+        ),
+    }
+
+
+def export_data(database_path=None):
+    tables = (
+        "genres",
+        "platforms",
+        "games",
+        "game_steam_data",
+        "game_external_links",
+        "item_categories",
+        "items",
+        "item_attributes",
+        "achievements",
+        "achievement_unlocks",
+        "game_media",
+        "friends",
+        "play_sessions",
+        "app_settings",
+    )
+    with get_connection(database_path) as connection:
+        data = {
+            table: [
+                dict(row) for row in connection.execute(f"SELECT * FROM {table}")
+            ]
+            for table in tables
+        }
+    return {
+        "format": "arcadium-data-export",
+        "version": 1,
+        "exported_at": datetime.now(timezone.utc).isoformat(),
+        "data": data,
+    }
 
 
 SORT_OPTIONS = {

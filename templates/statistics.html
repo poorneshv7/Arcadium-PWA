@@ -1,0 +1,70 @@
+{% extends "layout.html" %}
+{% from "partials/icons.html" import icon %}
+{% block title %}Statistics | Arcadium{% endblock %}
+{% block content %}
+<header class="page-heading statistics-heading">
+  <div><p class="eyebrow">Your gaming insights</p><h1>Statistics</h1></div>
+</header>
+
+<section class="statistics-metrics" aria-label="Gaming totals">
+  <article class="statistics-metric"><span class="statistics-metric-icon statistics-metric-icon--time">{{ icon('clock') }}</span><div><strong>{{ statistics.totals.playtime_minutes // 60 }}h</strong><span>Recorded playtime</span></div></article>
+  <article class="statistics-metric"><span class="statistics-metric-icon statistics-metric-icon--achievements">{{ icon('trophy') }}</span><div><strong>{{ statistics.totals.achievement_count }}</strong><span>Achievements</span></div></article>
+  <article class="statistics-metric"><span class="statistics-metric-icon statistics-metric-icon--games">{{ icon('gamepad-2') }}</span><div><strong>{{ statistics.totals.playing_count or 0 }}</strong><span>Active games</span></div></article>
+  <article class="statistics-metric"><span class="statistics-metric-icon statistics-metric-icon--rating">{{ icon('star') }}</span><div><strong>{{ statistics.totals.average_rating|round(1) if statistics.totals.average_rating is not none else '—' }}</strong><span>Average rating</span></div></article>
+</section>
+
+<div class="statistics-layout">
+  <section class="statistics-panel weekly-panel" aria-labelledby="weekly-heading">
+    <div class="section-heading"><div><h2 id="weekly-heading">Weekly gaming activity</h2><p class="muted">Sessions logged in the last seven days</p></div></div>
+    {% set weekly_total = statistics.weekly_activity|sum(attribute='minutes') %}
+    {% if weekly_total %}
+    <div class="weekly-chart" role="img" aria-label="Minutes logged per day over the last seven days">
+      {% for day in statistics.weekly_activity %}
+      <div class="weekly-chart-column">
+        <span class="weekly-chart-value">{% if day.minutes %}{{ (day.minutes / 60)|round(1) }}h{% endif %}</span>
+        <div class="weekly-chart-track"><span class="weekly-chart-bar" style="--bar-height:{{ day.bar_height }}%"></span></div>
+        <strong>{{ day.label }}</strong>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="statistics-empty">No sessions were logged this week yet. Use “Log play session” on the overview to start your activity chart.</p>
+    {% endif %}
+    <p class="statistics-note">Older playtime totals are included in your library statistics but are not assigned to a day.</p>
+  </section>
+
+  <section class="statistics-panel playtime-panel" aria-labelledby="playtime-split-heading">
+    <div class="section-heading"><div><h2 id="playtime-split-heading">Playtime by game</h2><p class="muted">Share of total recorded playtime</p></div></div>
+    {% if statistics.pie_games %}
+    <div class="playtime-pie-layout">
+      <div class="playtime-pie" role="img" aria-label="Pie chart showing playtime split across games" style="background:conic-gradient({{ statistics.pie_gradient }})"></div>
+      <ul class="playtime-legend">
+        {% for game in statistics.pie_games %}
+        <li><span class="playtime-legend-swatch" style="background-color:{{ game.colour }}"></span><span>{{ game.title }}</span><strong>{{ game.percentage }}%</strong></li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% else %}
+    <p class="statistics-empty">Add playtime to a game to see its share here.</p>
+    {% endif %}
+  </section>
+
+  <section class="statistics-panel most-played-panel" aria-labelledby="most-played-heading">
+    <div class="section-heading"><div><h2 id="most-played-heading">Most played games</h2><p class="muted">Games with recorded playtime</p></div></div>
+    {% if statistics.most_played %}
+    <ol class="most-played-list">
+      {% for game in statistics.most_played %}
+      <li>
+        <span class="most-played-rank">{{ '%02d'|format(loop.index) }}</span>
+        <div><span class="most-played-label"><a href="{{ url_for('game_detail', game_id=game.game_id) }}">{{ game.title }}</a><strong>{{ game.playtime_minutes // 60 }}h{% if game.playtime_minutes % 60 %} {{ game.playtime_minutes % 60 }}m{% endif %}</strong></span>
+          <span class="most-played-track"><span style="width:{{ (game.playtime_minutes * 100 / statistics.most_played[0].playtime_minutes)|round(1) }}%"></span></span>
+        </div>
+      </li>
+      {% endfor %}
+    </ol>
+    {% else %}
+    <p class="statistics-empty">No game playtime has been recorded yet.</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

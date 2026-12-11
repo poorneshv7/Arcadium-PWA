@@ -36,11 +36,51 @@
   </section>
 
   <section class="settings-section">
-    <div class="settings-heading">{{ icon('accessibility') }}<div><h2>Accessibility</h2><p>Reduce interface motion and improve control usability.</p></div></div>
-    <label class="checkbox-field">
-      <input type="checkbox" name="reduce_motion" {% if settings.reduce_motion == '1' %}checked{% endif %}>
-      Reduce animations and transitions
-    </label>
+    <div class="settings-heading">{{ icon('accessibility') }}<div><h2>Accessibility &amp; Appearance</h2><p>Adjust contrast, text size, motion and colour scheme.</p></div></div>
+    <fieldset class="appearance-fieldset">
+      <legend>Appearance</legend>
+      <div class="settings-options">
+        {% for theme, label in [('dark', 'Dark'), ('light', 'Light'), ('system', 'System')] %}
+        <label class="settings-choice">
+          <input type="radio" name="theme" value="{{ theme }}" data-appearance-control {% if settings.theme == theme %}checked{% endif %}>
+          <span>{{ label }}</span>
+        </label>
+        {% endfor %}
+      </div>
+    </fieldset>
+    <fieldset class="appearance-fieldset">
+      <legend>Text size</legend>
+      <div class="settings-options">
+        {% for size, label in [('default', 'Default'), ('large', 'Large'), ('extra-large', 'Extra large')] %}
+        <label class="settings-choice">
+          <input type="radio" name="text_size" value="{{ size }}" data-appearance-control {% if settings.text_size == size %}checked{% endif %}>
+          <span>{{ label }}</span>
+        </label>
+        {% endfor %}
+      </div>
+    </fieldset>
+    <div class="accessibility-toggles">
+      <label class="accessibility-toggle">
+        <span><strong>Reduced motion</strong><small>Reduce decorative animations and transitions.</small></span>
+        <input type="checkbox" name="reduce_motion" value="1" data-appearance-control {% if settings.reduce_motion == '1' %}checked{% endif %}>
+      </label>
+      <label class="accessibility-toggle">
+        <span><strong>High contrast</strong><small>Increase contrast between text and backgrounds.</small></span>
+        <input type="checkbox" name="high_contrast" value="1" data-appearance-control {% if settings.high_contrast == '1' %}checked{% endif %}>
+      </label>
+    </div>
+    <div class="appearance-preview" id="appearance-preview" aria-live="polite">
+      <span>Live appearance preview</span>
+      <h3>Welcome to Arcadium</h3>
+      <p>Your gaming library, organised your way.</p>
+      <div>{{ icon('circle-check') }} <span>Completed</span></div>
+      <small id="motion-preview">{{ 'Reduced motion preferences' if settings.reduce_motion == '1' else 'Standard motion preferences' }}</small>
+    </div>
+  </section>
+
+  <section class="settings-section">
+    <div class="settings-heading">{{ icon('download') }}<div><h2>Data manager</h2><p>Download a portable backup of your Arcadium records.</p></div></div>
+    <a class="button" href="{{ url_for('data_manager_page') }}">{{ icon('download') }} <span>Open data manager</span></a>
   </section>
 
   <section class="settings-section">
