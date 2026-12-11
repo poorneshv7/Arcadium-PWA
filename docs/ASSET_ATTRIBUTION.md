@@ -50,6 +50,9 @@ Their appearance in the application does not establish permission to reproduce o
 redistribute the underlying game artwork. Confirm the rights and required attribution
 before publishing or distributing these files. The game titles, logos and other
 trademarks remain with their respective owners; Arcadium is not affiliated with them.
+The offline catalogue snapshot may cache these local cover files on the user's device
+for offline viewing. Local caching does not change their ownership or grant
+redistribution permission.
 
 ## Interface icons
 

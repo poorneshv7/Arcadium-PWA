@@ -13,6 +13,11 @@
   <a class="skip-link" href="#main-content">Skip to main content</a>
   {% include "partials/menu.html" %}
   <main id="main-content" class="main-content">
+    {% if app_settings.demonstration_profile == '1' %}
+      <aside class="demo-profile-banner" role="note">
+        <strong>Demonstration profile:</strong> preset game states, playtime and fictional friend totals are example data, not verified personal activity.
+      </aside>
+    {% endif %}
     {% with messages = get_flashed_messages(with_categories=true) %}
       {% if messages %}
         <div class="notifications" aria-live="polite">

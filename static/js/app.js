@@ -23,6 +23,19 @@ window.addEventListener("online", updateConnectionStatus);
 window.addEventListener("offline", updateConnectionStatus);
 updateConnectionStatus();
 
+const interfaceLayoutControls = document.querySelectorAll('input[name="interface_layout"]');
+const interfaceLayoutPreviewStatus = document.getElementById("interface-layout-preview-status");
+interfaceLayoutControls.forEach((control) => {
+  control.addEventListener("change", () => {
+    if (!control.checked) return;
+    document.body.dataset.interfaceLayout = control.value;
+    if (interfaceLayoutPreviewStatus) {
+      interfaceLayoutPreviewStatus.textContent =
+        `${control.value[0].toUpperCase()}${control.value.slice(1)} layout preview applied. Save settings to keep your selection.`;
+    }
+  });
+});
+
 document.querySelectorAll("[data-confirm]").forEach((button) => {
   button.closest("form").addEventListener("submit", (event) => {
     if (!window.confirm(button.dataset.confirm)) event.preventDefault();

@@ -6,7 +6,7 @@
   <div>
     <p class="eyebrow">Friends and progress</p>
     <h1>Leaderboard</h1>
-    <p class="muted">Compare tracked achievements and playtime across local friend profiles.</p>
+    <p class="muted">Compare achievement totals across local friend profiles. Playtime remains available for personal statistics but is not ranked here.</p>
   </div>
 </header>
 
@@ -15,10 +15,6 @@
     <div><h2 id="leaderboard-heading">Friends leaderboard</h2><p class="muted">Your achievement count includes verified Steam unlocks synced to Arcadium. Friend totals are entered manually and may come from different services, so achievement comparisons are approximate. Nothing is synced live.</p></div>
     {{ icon('trophy') }}
   </div>
-  <nav class="leaderboard-metrics" aria-label="Leaderboard metric">
-    <a class="{{ 'active' if metric == 'achievements' }}" href="{{ url_for('leaderboard_page', metric='achievements') }}">{{ icon('trophy') }} Achievements</a>
-    <a class="{{ 'active' if metric == 'playtime' }}" href="{{ url_for('leaderboard_page', metric='playtime') }}">{{ icon('clock') }} Playtime</a>
-  </nav>
 
   <div class="leaderboard-podium">
     {% for player in podium %}
@@ -28,10 +24,8 @@
       <strong class="podium-name">{{ player.display_name }}{% if player.is_player %}<span class="sr-only"> (you)</span>{% endif %}</strong>
       {% if player.is_sample %}<span class="podium-source">Fictional sample profile</span>{% elif not player.is_player %}<span class="podium-source">Manually recorded</span>{% endif %}
       {% if player.games %}<span class="podium-games">Games: {{ player.games }}</span>{% endif %}
-      <span class="podium-value">
-        {% if metric == 'achievements' %}{{ player.achievement_count }}{% else %}{{ player.playtime_minutes // 60 }}h {{ player.playtime_minutes % 60 }}m{% endif %}
-      </span>
-      <span class="podium-label">{{ 'Achievements' if metric == 'achievements' else 'Playtime' }}</span>
+      <span class="podium-value">{{ player.achievement_count }}</span>
+      <span class="podium-label">Achievements</span>
       <span class="podium-rank">#{{ player.rank }}</span>
     </article>
     {% endfor %}
@@ -44,10 +38,7 @@
       <span class="leaderboard-rank">#{{ player.rank }}</span>
       {{ icon('user') }}
       <div><strong>{{ player.display_name }}</strong>{% if player.is_sample %}<small class="leaderboard-sample-note">Fictional sample profile{% if player.games %} · {{ player.games }}{% endif %}</small>{% elif not player.is_player %}<small class="leaderboard-sample-note">Manually recorded friend data</small>{% endif %}</div>
-      <span class="leaderboard-score">
-        {% if metric == 'achievements' %}{{ player.achievement_count }}{% else %}{{ player.playtime_minutes // 60 }}h {{ player.playtime_minutes % 60 }}m{% endif %}
-        {{ 'achievements' if metric == 'achievements' else 'playtime' }}
-      </span>
+      <span class="leaderboard-score">{{ player.achievement_count }} achievements</span>
     </li>
     {% endfor %}
   </ol>

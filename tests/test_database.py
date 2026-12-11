@@ -23,7 +23,62 @@ def test_initialisation_and_seed(test_database):
     db.initialise_database(test_database, seed=True)
     assert len(db.get_genres(test_database)) == 9
     assert len(db.get_platforms(test_database)) == 4
-    assert len(db.list_games(test_database)) == 20
+    games = db.list_games(test_database)
+    assert len(games) == 20
+    assert sum(game["status"] == "Playing" for game in games) == 9
+    assert {game["status"] for game in games} >= {
+        "Playing", "Backlog", "Completed", "Abandoned"
+    }
+    assert {game["ownership_status"] for game in games} == {
+        "owned", "not-owned", "unknown"
+    }
+    assert {game["installation_status"] for game in games} == {
+        "installed", "not-installed", "unknown"
+    }
+    assert sum(game["is_wishlisted"] for game in games) >= 1
+    assert sum(game["is_favourite"] for game in games) >= 1
+    assert db.get_app_settings(test_database)["demonstration_profile"] == "1"
+
+
+def test_reseeding_does_not_overwrite_existing_game_state(test_database):
+    with db.get_connection(test_database) as connection:
+        connection.execute(
+            "UPDATE games SET status='Abandoned', ownership_status='not-owned', "
+            "installation_status='unknown', is_wishlisted=0 WHERE game_id=1"
+        )
+
+    db.initialise_database(test_database, seed=True)
+
+    game = db.get_game(1, test_database)
+    assert game["status"] == "Abandoned"
+    assert game["ownership_status"] == "not-owned"
+    assert game["installation_status"] == "unknown"
+    assert game["is_wishlisted"] == 0
+
+
+def test_normal_initialisation_does_not_add_sample_friends_to_existing_catalogue(tmp_path):
+    database = tmp_path / "existing-user.db"
+    with db.get_connection(database) as connection:
+        connection.executescript(db.SCHEMA_PATH.read_text(encoding="utf-8"))
+        connection.executescript(db.SEED_PATH.read_text(encoding="utf-8"))
+
+    db.initialise_database(database)
+
+    assert db.get_friends(database) == []
+    assert db.get_app_settings(database)["demonstration_profile"] == "0"
+    assert all(
+        game["ownership_status"] == "unknown"
+        for game in db.list_games(database)
+    )
+
+    db.initialise_database(database, seed=True)
+
+    assert db.get_friends(database) == []
+    assert db.get_app_settings(database)["demonstration_profile"] == "0"
+    assert all(
+        game["ownership_status"] == "unknown"
+        for game in db.list_games(database)
+    )
 
 
 def test_create_retrieve_delete(test_database):
@@ -152,4 +207,15 @@ def test_legacy_wishlist_migration_preserves_progress_and_records(tmp_path):
     assert game["installation_status"] == "unknown"
     assert game["playtime_minutes"] == 315
     assert len(db.list_games(database)) == 20
+
+
+def test_leaderboard_ranks_only_achievement_totals(test_database):
+    db.create_friend("More achievements", 12, 100, test_database)
+    db.create_friend("More playtime", 11, 10000000, test_database)
+
+    ranked = db.get_leaderboard(test_database)
+
+    names = [entry["display_name"] for entry in ranked]
+    assert names.index("More achievements") < names.index("More playtime")
+    assert all("playtime_minutes" not in entry for entry in ranked)
 

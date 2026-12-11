@@ -141,8 +141,10 @@ User-entered sessions; these are not captured automatically from running games.
 
 ### `friends`
 
-Local leaderboard profile and manually entered totals. Sample profiles are marked with
-`is_sample=1`; they are fictional examples, not online accounts.
+Local leaderboard profile and manually entered totals. Achievement totals are compared
+on the leaderboard; playtime remains stored as local profile data but is not ranked.
+Sample profiles are marked with `is_sample=1`; they are fictional examples, not online
+accounts.
 
 | Field | SQLite type | Null/default | Key and constraints |
 |---|---|---|---|
@@ -217,4 +219,7 @@ primary navigation destination.
 The server-only Steam Web API key is read from the environment and is not stored in this
 table. Other local settings, including the SteamID64, interface layout
 (`automatic`/`desktop`/`mobile`) and accessibility preferences, may be stored here and
-are included in the JSON data export.
+are included in the JSON data export. The optional `demonstration_profile` value is
+`1` only for a newly created database explicitly initialised with seed data; it labels
+example catalogue states and preset activity and is not set by normal application
+startup.

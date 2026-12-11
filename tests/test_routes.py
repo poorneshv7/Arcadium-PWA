@@ -29,7 +29,11 @@ def csrf_token(client):
 
 
 def test_overview_and_library(client):
-    assert client.get("/").status_code == 200
+    homepage = client.get("/")
+    assert homepage.status_code == 200
+    assert b"Catalogued Games" in homepage.data
+    assert b"Games in Library" not in homepage.data
+    assert b"Demonstration profile:" in homepage.data
     response = client.get("/library")
     assert response.status_code == 200
     assert b"Game Library" in response.data
@@ -248,19 +252,56 @@ def test_mobile_navigation_and_offline_cache_are_bounded(client):
     assert b'aria-controls="mobile-more-menu"' in homepage.data
     assert b'id="mobile-more-menu" aria-label="More destinations" hidden' in homepage.data
     script = client.get("/serviceworker.js").get_data(as_text=True)
-    assert 'const CACHE_NAME = "arcadium-shell-v10"' in script
+    assert 'const CACHE_NAME = "arcadium-shell-v11"' in script
     assert '"/offline"' in script
+    assert '"/offline/catalogue"' in script
+    assert "MAX_COVER_BYTES = 512 * 1024" in script
     assert 'if (!CACHEABLE_ASSETS.has(url.pathname)) return;' in script
     assert 'caches.match("/offline")' in script
     assert "response.status >= 500" not in script
     assert '"/library"' not in script
     assert '"/settings/data/export"' not in script
+    assert '"/instance/uploads/' not in script
+
+    snapshot = client.get("/offline/catalogue")
+    assert snapshot.status_code == 200
+    assert snapshot.data.count(b'class="offline-game-card"') == 20
+    assert b"Read-only offline snapshot" in snapshot.data
+    assert b"Search games" in snapshot.data
+    assert b"Demonstration profile:" in snapshot.data
+    assert b"csrf_token" not in snapshot.data
+    assert b"<form" not in snapshot.data
+    assert b'href="/games/' not in snapshot.data
+    with db.get_connection() as connection:
+        connection.execute(
+            "UPDATE games SET cover_image=? WHERE game_id=1",
+            ("/instance/uploads/private-upload.jpg",),
+        )
+    refreshed_snapshot = client.get("/offline/catalogue")
+    assert b"private-upload.jpg" not in refreshed_snapshot.data
+    assert b"/static/images/placeholder.svg" in refreshed_snapshot.data
+    assert client.get("/offline").status_code == 200
+    assert b"Browse the offline catalogue" in client.get("/offline").data
+
+    offline_search = client.get("/static/js/offline-catalogue.js")
+    assert offline_search.status_code == 200
+    assert b"toLocaleLowerCase" in offline_search.data
+
+    css = client.get("/static/css/style.css").get_data(as_text=True)
+    assert 'body[data-interface-layout="desktop"] .sidebar { display:flex;' in css
+    settings = client.get("/settings")
+    assert b"Layout choices preview immediately" in settings.data
+    app_script = client.get("/static/js/app.js").get_data(as_text=True)
+    assert "document.body.dataset.interfaceLayout = control.value" in app_script
 
 
 def test_leaderboard_friend_profiles_are_local_and_ranked(client):
     token = csrf_token(client)
-    response = client.get("/leaderboard?metric=playtime")
+    response = client.get("/leaderboard")
     assert response.status_code == 200
+    assert b"Playtime remains available for personal statistics but is not ranked here." in response.data
+    assert b">Playtime</a>" not in response.data
+    assert client.get("/leaderboard?metric=playtime").status_code == 302
     assert b"Local friend profiles" in response.data
     assert b"Friend totals are entered manually" in response.data
     assert b"Sample profiles are fictional examples" in response.data
@@ -274,8 +315,7 @@ def test_leaderboard_friend_profiles_are_local_and_ranked(client):
     assert response.status_code == 302
     friend = db.get_friends()[0]
     assert friend["display_name"] == "Alex"
-    assert db.get_leaderboard("achievements")[0]["display_name"] == "Alex"
-    assert db.get_leaderboard("playtime")[0]["display_name"] == "Alex"
+    assert db.get_leaderboard()[0]["display_name"] == "Alex"
 
     response = client.post(
         f"/friends/{friend['friend_id']}/update",
@@ -298,18 +338,17 @@ def test_leaderboard_friend_profiles_are_local_and_ranked(client):
 def test_sample_friends_have_games_and_rank_above_player(client):
     response = client.get("/leaderboard")
     assert response.status_code == 200
-    friends = [entry for entry in db.get_leaderboard("achievements") if entry["is_sample"]]
+    friends = [entry for entry in db.get_leaderboard() if entry["is_sample"]]
     assert len(friends) == 3
     assert all(friend["games"] for friend in friends)
-    assert db.get_leaderboard("achievements")[0]["is_sample"]
-    assert db.get_leaderboard("playtime")[0]["is_sample"]
+    assert db.get_leaderboard()[0]["is_sample"]
     assert b"Fictional sample games:" in response.data
     assert b"Apex Legends" in response.data
 
 
 def test_leaderboard_uses_shared_competition_ranks_for_ties(client):
     db.create_friend("Zero-score friend", 0, 0)
-    ranked = db.get_leaderboard("achievements")
+    ranked = db.get_leaderboard()
     player = next(entry for entry in ranked if entry["is_player"])
     friend = next(entry for entry in ranked if entry["display_name"] == "Zero-score friend")
     assert player["rank"] == friend["rank"]
@@ -408,6 +447,7 @@ def test_achievement_tracking_routes_and_home_progress(client):
     assert response.status_code == 200
     assert b"Achievement tracking" in response.data
     assert b"Arcadium achievements" in response.data
+    assert b"Example milestones from the demonstration profile" in response.data
     for title in (
         b"First milestone",
         b"Explorer",

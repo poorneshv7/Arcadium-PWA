@@ -61,7 +61,7 @@
 <section class="summary-bar" aria-label="Library summary">
   <a class="summary-item" href="{{ url_for('library') }}">
     <span class="summary-icon summary-icon--library">{{ icon('library') }}</span>
-    <div><strong>{{ dashboard.totals.total or 0 }}</strong><span>Games in Library</span></div>
+    <div><strong>{{ dashboard.totals.total or 0 }}</strong><span>Catalogued Games</span></div>
   </a>
   <a class="summary-item" href="{{ url_for('library', status='Playing') }}">
     <span class="summary-icon summary-icon--playing">{{ icon('gamepad-2') }}</span>

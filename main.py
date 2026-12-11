@@ -32,6 +32,28 @@ OWNERSHIP_STATUSES = ("owned", "not-owned", "unknown")
 INSTALLATION_STATUSES = ("installed", "not-installed", "unknown")
 APPROVED_COVERS = ("/static/images/placeholder.svg",)
 APPROVED_GAME_COVER_DIR = "static/images/games"
+OFFLINE_CATALOGUE_COVER_PATHS = frozenset({
+    "/static/images/games/apex.jpg",
+    "/static/images/games/cod mw4.jpg",
+    "/static/images/games/cs2.jpg",
+    "/static/images/games/cyberpunk2077.jpg",
+    "/static/images/games/dota2.jpg",
+    "/static/images/games/eldenring.jpg",
+    "/static/images/games/eurotruck.jpg",
+    "/static/images/games/forza.jpg",
+    "/static/images/games/gta5.png",
+    "/static/images/games/gta6.webp",
+    "/static/images/games/marvel rivals.jpg",
+    "/static/images/games/miencraft.jpg",
+    "/static/images/games/overwatch.jpg",
+    "/static/images/games/rainbow6.jpg",
+    "/static/images/games/rdr2.jpg",
+    "/static/images/games/stray.jpg",
+    "/static/images/games/terraria.jpg",
+    "/static/images/games/trackmania.jpg",
+    "/static/images/games/valorant.jpg",
+    "/static/images/games/warframe.jpg",
+})
 RARITIES = ("Common", "Uncommon", "Rare", "Epic", "Legendary", "Unique", "Unclassified")
 APPROVED_ITEM_IMAGES = ("/static/images/items/placeholder.svg",)
 ALLOWED_MEDIA_TYPES = {
@@ -282,12 +304,11 @@ def achievements_page():
 @app.route("/leaderboard")
 def leaderboard_page():
     metric = request.args.get("metric", "achievements")
-    if metric not in ("achievements", "playtime"):
-        metric = "achievements"
-    leaderboard = db.get_leaderboard(metric)
+    if metric != "achievements":
+        return redirect(url_for("leaderboard_page"))
+    leaderboard = db.get_leaderboard()
     return render_template(
         "leaderboard.html",
-        metric=metric,
         leaderboard=leaderboard,
         podium=leaderboard[:3],
         remaining=leaderboard[3:],
@@ -979,6 +1000,18 @@ def settings():
 @app.route("/offline")
 def offline():
     return render_template("offline.html")
+
+
+@app.route("/offline/catalogue")
+def offline_catalogue():
+    games = []
+    placeholder = url_for("static", filename="images/placeholder.svg")
+    for row in db.list_games(sort="title-asc"):
+        game = dict(row)
+        if game["cover_image"] not in OFFLINE_CATALOGUE_COVER_PATHS:
+            game["cover_image"] = placeholder
+        games.append(game)
+    return render_template("offline_catalogue.html", games=games)
 
 
 @app.route("/serviceworker.js")

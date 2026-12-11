@@ -1,11 +1,23 @@
-{% extends "layout.html" %}
-{% block title %}Offline | Arcadium{% endblock %}
-{% block content %}
-<div class="empty-state offline-state">
-  <p class="eyebrow">Connection unavailable</p>
-  <h1>Arcadium could not reach its server</h1>
-  <p>Live library pages require the Flask server. They are not cached because they can contain personal data and form security tokens.</p>
-  <p>Your last form was not submitted. Reconnect to the server and try again.</p>
-  <a class="button button--primary" href="{{ url_for('index') }}">Try the overview again</a>
-</div>
-{% endblock %}
+<!doctype html>
+<html lang="en-AU">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#10121B">
+  <title>Offline | Arcadium</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="offline-page">
+  <a class="skip-link" href="#offline-content">Skip to connection information</a>
+  <main class="offline-state" id="offline-content">
+    <p class="eyebrow">Connection unavailable</p>
+    <h1>Arcadium could not reach its server</h1>
+    <p>Live library pages require the Flask server. They are not cached because they can contain personal data and form security tokens.</p>
+    <p>Your last form was not submitted. The read-only catalogue snapshot and its search may still be available.</p>
+    <div class="offline-actions">
+      <a class="button button--primary" href="/offline/catalogue">Browse the offline catalogue</a>
+      <a class="button" href="/">Try the overview again</a>
+    </div>
+  </main>
+</body>
+</html>

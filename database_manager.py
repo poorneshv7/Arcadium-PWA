@@ -308,7 +308,13 @@ def initialise_database(database_path=None, seed=False):
                 (external_url, link_label, game_id, title),
             )
         if seed:
+            is_new_catalogue = connection.execute(
+                "SELECT NOT EXISTS(SELECT 1 FROM games)"
+            ).fetchone()[0]
             connection.executescript(SEED_PATH.read_text(encoding="utf-8"))
+            if is_new_catalogue:
+                _seed_demonstration_profile(connection)
+                _seed_sample_friends(connection)
             for game_id, title, app_id in STEAM_GAME_LINKS:
                 connection.execute(
                     "INSERT OR IGNORE INTO game_steam_data (game_id, app_id, store_url) "
@@ -329,7 +335,43 @@ def initialise_database(database_path=None, seed=False):
                     "external_url=excluded.external_url, link_label=excluded.link_label",
                     (external_url, link_label, game_id, title),
                 )
-        _seed_sample_friends(connection)
+def _seed_demonstration_profile(connection):
+    states = (
+        ("Minecraft", "owned", "installed", 0, 1, "Playing", 1840),
+        ("Terraria", "owned", "installed", 0, 1, "Playing", 2600),
+        ("Forza Horizon 5", "owned", "installed", 0, 0, "Playing", 730),
+        ("Trackmania", "owned", "installed", 0, 0, "Playing", 140),
+        ("Euro Truck Simulator 2", "owned", "not-installed", 0, 0, "Backlog", 0),
+        ("Cyberpunk 2077", "owned", "installed", 0, 1, "Completed", 780),
+        ("Stray", "owned", "installed", 0, 0, "Playing", 240),
+        ("VALORANT", "owned", "installed", 0, 0, "Playing", 240),
+        ("Apex Legends", "not-owned", "unknown", 1, 0, "Backlog", 0),
+        ("Overwatch", "unknown", "unknown", 0, 0, "Backlog", 0),
+        ("Marvel Rivals", "owned", "installed", 0, 0, "Playing", 180),
+        ("Call of Duty: Modern Warfare", "owned", "not-installed", 0, 0, "Abandoned", 95),
+        ("Warframe", "owned", "installed", 0, 0, "Playing", 320),
+        ("Elden Ring", "owned", "not-installed", 0, 1, "Completed", 1480),
+        ("Red Dead Redemption 2", "owned", "not-installed", 0, 1, "Completed", 2640),
+        ("Grand Theft Auto VI", "not-owned", "unknown", 1, 0, "Backlog", 0),
+        ("Grand Theft Auto V", "owned", "installed", 0, 0, "Backlog", 120),
+        ("Counter-Strike 2", "owned", "installed", 0, 0, "Playing", 410),
+        ("Dota 2", "unknown", "unknown", 1, 0, "Backlog", 0),
+        ("Rainbow Six Extraction", "not-owned", "unknown", 0, 0, "Backlog", 0),
+    )
+    connection.executemany(
+        "UPDATE games SET ownership_status=?, installation_status=?, "
+        "is_wishlisted=?, is_favourite=?, status=?, playtime_minutes=? "
+        "WHERE title=?",
+        (
+            (ownership, installation, wishlisted, favourite, status, playtime, title)
+            for title, ownership, installation, wishlisted, favourite, status, playtime
+            in states
+        ),
+    )
+    connection.execute(
+        "INSERT OR IGNORE INTO app_settings(key, value) "
+        "VALUES ('demonstration_profile', '1')"
+    )
 
 
 def _seed_sample_friends(connection):
@@ -392,6 +434,7 @@ def get_app_settings(database_path=None):
         "high_contrast": "0",
         "show_recent_activity": "1",
         "steam_id": "",
+        "demonstration_profile": "0",
     }
     settings.update({row["key"]: row["value"] for row in rows})
     if settings["theme"] not in ("dark", "light", "system"):
@@ -464,21 +507,17 @@ def get_friends(database_path=None):
         ).fetchall()
 
 
-def get_leaderboard(metric="achievements", database_path=None):
-    if metric not in ("achievements", "playtime"):
-        raise ValueError("Leaderboard metric must be achievements or playtime.")
+def get_leaderboard(database_path=None):
     with get_connection(database_path) as connection:
         player = connection.execute(
             "SELECT COALESCE((SELECT value FROM app_settings WHERE key='display_name'), "
             "'Player') AS display_name, "
-            "(SELECT COALESCE(SUM(playtime_minutes), 0) FROM games) AS playtime_minutes, "
             "(SELECT COUNT(*) FROM achievement_unlocks u "
             "JOIN achievements a ON a.achievement_id=u.achievement_id "
             "WHERE a.source='steam' AND a.is_demo=0) AS achievement_count"
         ).fetchone()
         friends = connection.execute(
-            "SELECT f.friend_id, f.display_name, f.achievement_count, "
-            "f.playtime_minutes, f.is_sample, "
+            "SELECT f.friend_id, f.display_name, f.achievement_count, f.is_sample, "
             "COALESCE((SELECT group_concat(game_title, ' · ') FROM friend_games "
             "WHERE friend_id=f.friend_id), '') AS games "
             "FROM friends f"
@@ -487,7 +526,6 @@ def get_leaderboard(metric="achievements", database_path=None):
         "friend_id": None,
         "display_name": player["display_name"],
         "achievement_count": player["achievement_count"],
-        "playtime_minutes": player["playtime_minutes"],
         "games": "",
         "is_sample": False,
         "is_player": True,
@@ -497,21 +535,19 @@ def get_leaderboard(metric="achievements", database_path=None):
             "friend_id": friend["friend_id"],
             "display_name": friend["display_name"],
             "achievement_count": friend["achievement_count"],
-            "playtime_minutes": friend["playtime_minutes"],
             "games": friend["games"],
             "is_sample": bool(friend["is_sample"]),
             "is_player": False,
         }
         for friend in friends
     )
-    score_key = "achievement_count" if metric == "achievements" else "playtime_minutes"
     entries.sort(
-        key=lambda entry: (-entry[score_key], entry["display_name"].casefold())
+        key=lambda entry: (-entry["achievement_count"], entry["display_name"].casefold())
     )
     previous_score = None
     current_rank = 0
     for position, entry in enumerate(entries, start=1):
-        score = entry[score_key]
+        score = entry["achievement_count"]
         if score != previous_score:
             current_rank = position
             previous_score = score

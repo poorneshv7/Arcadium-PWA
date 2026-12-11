@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#10121B">
+  <title>Offline catalogue | Arcadium</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <script src="{{ url_for('static', filename='js/offline-catalogue.js') }}" defer></script>
+</head>
+<body class="offline-page">
+  <a class="skip-link" href="#offline-catalogue-content">Skip to catalogue</a>
+  <main class="offline-catalogue-main" id="offline-catalogue-content">
+    {% if app_settings.demonstration_profile == '1' %}
+    <aside class="demo-profile-banner" role="note">
+      <strong>Demonstration profile:</strong> these preset game states are example data, not verified personal activity.
+    </aside>
+    {% endif %}
+    <header class="offline-catalogue-heading">
+      <div>
+        <p class="eyebrow">Read-only offline snapshot</p>
+        <h1>Game catalogue</h1>
+        <p>Search cached titles and artwork. Editing and live game details need the Arcadium server.</p>
+      </div>
+      <a class="button" href="/offline">Connection help</a>
+    </header>
+
+    <section aria-labelledby="offline-search-heading">
+      <h2 class="sr-only" id="offline-search-heading">Search the cached catalogue</h2>
+      <label class="offline-search-label" for="offline-catalogue-search">Search games</label>
+      <input class="offline-search-input" id="offline-catalogue-search" type="search" autocomplete="off" placeholder="Type a game title">
+      <p class="offline-catalogue-count" id="offline-catalogue-count" role="status" aria-live="polite">{{ games|length }} games shown</p>
+    </section>
+
+    <p class="offline-no-results" id="offline-no-results" hidden>No games match that search.</p>
+    <section class="offline-catalogue-grid" id="offline-catalogue-grid" aria-label="Cached games">
+      {% for game in games %}
+      <article class="offline-game-card" data-offline-title="{{ game.title|lower }}">
+        <img src="{{ game.cover_image }}" alt="{{ game.title }} cover artwork" loading="lazy">
+        <div class="offline-game-card__body">
+          <h2>{{ game.title }}</h2>
+          <p>{{ game.status }}</p>
+        </div>
+      </article>
+      {% else %}
+      <p class="offline-no-results">No games were available when this snapshot was created.</p>
+      {% endfor %}
+    </section>
+  </main>
+</body>
+</html>

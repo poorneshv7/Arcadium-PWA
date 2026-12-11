@@ -21,8 +21,13 @@ local or trusted development use, not direct exposure to the public internet.
   provide the required public data.
 - Review verified Steam achievements, Arcadium milestones, local friend comparisons,
   recorded play sessions and library statistics.
+- Compare achievement totals with local friends; playtime remains personal statistics
+  and is not competitively ranked.
 - Use a command search, keyboard-accessible responsive navigation, automatic/desktop/
-  mobile interface layouts, accessibility preferences and an offline page.
+  mobile interface layouts with immediate unsaved preview, and accessibility
+  preferences.
+- Browse a cached, read-only catalogue snapshot with local cover artwork and offline
+  title search. Live details and changes still require the Flask server.
 - Export database records as JSON from Settings.
 - Keep item-collection tables and routes for existing data; item collections are not a
   primary navigation destination.
@@ -64,11 +69,18 @@ dependencies:
 If PowerShell blocks activation, use `.\.venv\Scripts\python.exe` for the install and
 startup commands instead; for example, `.\.venv\Scripts\python.exe main.py`.
 
-For a new database only, optionally seed the catalogue:
+For a new, empty database only, optionally seed a demonstration catalogue:
 
    ```powershell
    python -c "import database_manager as db; db.initialise_database(seed=True)"
    ```
+
+This opt-in seed creates a clearly labelled demonstration profile with 20 games, nine
+initially active games, varied ownership/installation/wishlist/favourite/completion
+states and fictional local friends. It does not apply the demonstration states to
+existing game records. The banner remains visible while that profile is active so
+preset playtime and derived milestones are not mistaken for verified personal
+activity. Do not seed an existing database merely to load the sample profile.
 
 Start the server:
 
@@ -124,10 +136,13 @@ publishers. Steam's terms and service availability apply.
 - The app has no user authentication. Use it on localhost or a trusted network only.
   Public deployment requires a separate security review, production secret management,
   HTTPS, access control, and an operational backup plan.
-- The service worker caches an explicit allowlist of small application-shell assets and
-  an offline fallback. It does not cache live pages, CSRF-bearing forms, media, or backup
-  downloads. Creating, editing, syncing, uploading and exporting require the Flask
-  server; offline mode does not provide database access.
+- The service worker caches an explicit allowlist of small application assets, the
+  standalone offline fallback, a read-only catalogue snapshot and the 20 bundled cover
+  images (each cover is limited to 512 KiB). The snapshot exposes titles and progress
+  states only; custom uploads and other media are not cached. Editable pages and forms,
+  settings, CSRF-bearing content and backup downloads are never cached. Creating,
+  editing, syncing, uploading and exporting require the Flask server; offline mode does
+  not provide database access.
 
 ## Tests
 

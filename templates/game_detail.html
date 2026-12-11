@@ -202,7 +202,11 @@
         <div class="section-heading">
           <div>
             <h3 id="arcadium-achievements-heading">Arcadium achievements</h3>
+            {% if app_settings.demonstration_profile == '1' %}
+            <p class="muted">Example milestones from the demonstration profile; these are not verified personal activity.</p>
+            {% else %}
             <p class="muted">Library milestones earned through your play and collection activity.</p>
+            {% endif %}
           </div>
         </div>
         <ul class="arcadium-achievement-list">
