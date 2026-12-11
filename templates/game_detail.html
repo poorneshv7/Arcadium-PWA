@@ -177,6 +177,29 @@
       {% else %}
       <p class="muted">No achievements are recorded for this game yet.</p>
       {% endif %}
+      <section class="arcadium-achievement-section" aria-labelledby="arcadium-achievements-heading">
+        <div class="section-heading">
+          <div>
+            <h3 id="arcadium-achievements-heading">Arcadium achievements</h3>
+            <p class="muted">Library milestones earned through your play and collection activity.</p>
+          </div>
+        </div>
+        <ul class="arcadium-achievement-list">
+          {% for achievement in arcadium_achievements %}
+          <li class="arcadium-achievement-card {{ 'is-unlocked' if achievement.unlocked else 'is-locked' }}">
+            <span class="arcadium-achievement-icon">{{ icon(achievement.icon) }}</span>
+            <span class="arcadium-achievement-copy">
+              <strong>{{ achievement.title }}</strong>
+              <span>{{ achievement.description }}</span>
+              <small>{{ 'Unlocked' if achievement.unlocked else 'Locked' }}</small>
+            </span>
+            <span class="arcadium-achievement-state">
+              {% if achievement.unlocked %}{{ icon('circle-check') }}{% else %}<span aria-hidden="true"></span>{% endif %}
+            </span>
+          </li>
+          {% endfor %}
+        </ul>
+      </section>
     </section>
   </article>
 </div>

@@ -11,6 +11,7 @@ under `docs/`.
 - Track status, ratings, playtime and favourites
 - Attach screenshots and supported video recordings to games
 - Sync official Steam achievements and recent unlock activity for mapped games
+- Browse earned game and Arcadium achievements grouped by game
 - Show Steam review summaries and link to official Steam demo pages when available
 - Open game-specific developer/publisher websites and Steam store pages
 - Combined search, genre, platform, status and rating filters
@@ -61,6 +62,9 @@ game-specific achievement entries for the activity logs. A successful Steam sync
 those entries for that game with the achievement data returned by Steam. Game media is
 stored locally under `instance/uploads/games`, with a 100 MB per-upload limit and
 supported image/video formats shown on the game detail page.
+The **Achievements** page groups earned achievements by game. Arcadium milestones are
+derived automatically from tracked playtime, game achievement unlocks, completed item
+collections and saved game media; they cannot be manually unlocked.
 
 ### Steam integration
 

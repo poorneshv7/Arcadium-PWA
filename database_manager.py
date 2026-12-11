@@ -160,6 +160,44 @@ OFFICIAL_GAME_LINKS = (
     ),
 )
 
+ARCADIUM_ACHIEVEMENT_RULES = (
+    {
+        "key": "first-milestone",
+        "title": "First milestone",
+        "description": "Complete an initial game objective",
+        "icon": "flag",
+        "unlocked_when": "first",
+    },
+    {
+        "key": "explorer",
+        "title": "Explorer",
+        "description": "Log at least two hours of playtime",
+        "icon": "compass",
+        "unlocked_when": "explorer",
+    },
+    {
+        "key": "collector",
+        "title": "Collector",
+        "description": "Complete a personal collection",
+        "icon": "gem",
+        "unlocked_when": "collector",
+    },
+    {
+        "key": "completionist",
+        "title": "Completionist",
+        "description": "Complete all tracked objectives",
+        "icon": "trophy",
+        "unlocked_when": "completionist",
+    },
+    {
+        "key": "master-explorer",
+        "title": "Master explorer",
+        "description": "Add a screenshot or recording for this game",
+        "icon": "star",
+        "unlocked_when": "master",
+    },
+)
+
 SEEDED_ACHIEVEMENT_EXAMPLES = {
     1: (
         ("First Night, Safe", "Build a shelter before nightfall."),
@@ -618,6 +656,116 @@ def get_game_achievements(game_id, database_path=None):
             "WHERE a.game_id=? ORDER BY u.unlocked_at IS NULL, u.unlocked_at DESC, a.title COLLATE NOCASE",
             (game_id,),
         ).fetchall()
+
+
+def _arcadium_progress_rows(connection, game_id=None):
+    sql = (
+        "SELECT g.game_id, g.title AS game_title, g.playtime_minutes, "
+        "(SELECT COUNT(*) FROM achievements a WHERE a.game_id=g.game_id) "
+        "AS achievement_total, "
+        "(SELECT COUNT(*) FROM achievement_unlocks u "
+        "JOIN achievements a ON a.achievement_id=u.achievement_id "
+        "WHERE a.game_id=g.game_id) AS achievements_unlocked, "
+        "(SELECT COUNT(*) FROM items i WHERE i.game_id=g.game_id) AS item_total, "
+        "(SELECT COALESCE(SUM(i.quantity_owned >= i.target_quantity), 0) "
+        "FROM items i WHERE i.game_id=g.game_id) AS items_completed, "
+        "(SELECT COUNT(*) FROM game_media m WHERE m.game_id=g.game_id) "
+        "AS media_total FROM games g"
+    )
+    parameters = ()
+    if game_id is not None:
+        sql += " WHERE g.game_id=?"
+        parameters = (game_id,)
+    return connection.execute(
+        sql + " ORDER BY g.title COLLATE NOCASE",
+        parameters,
+    ).fetchall()
+
+
+def _arcadium_awards_for_game(progress):
+    first = progress["achievements_unlocked"] > 0
+    explorer = progress["playtime_minutes"] >= 120
+    collector = (
+        progress["item_total"] > 0
+        and progress["items_completed"] == progress["item_total"]
+    )
+    completionist = (
+        progress["achievement_total"] > 0
+        and progress["achievements_unlocked"] == progress["achievement_total"]
+    )
+    master = progress["media_total"] > 0
+    earned = {
+        "first": first,
+        "explorer": explorer,
+        "collector": collector,
+        "completionist": completionist,
+        "master": master,
+    }
+    return [
+        {
+            "key": rule["key"],
+            "title": rule["title"],
+            "description": rule["description"],
+            "icon": rule["icon"],
+            "unlocked": earned[rule["unlocked_when"]],
+        }
+        for rule in ARCADIUM_ACHIEVEMENT_RULES
+    ]
+
+
+def get_game_arcadium_achievements(game_id, database_path=None):
+    with get_connection(database_path) as connection:
+        rows = _arcadium_progress_rows(connection, game_id)
+    if not rows:
+        return []
+    return _arcadium_awards_for_game(rows[0])
+
+
+def get_earned_achievements_by_game(database_path=None):
+    with get_connection(database_path) as connection:
+        game_achievements = connection.execute(
+            "SELECT g.game_id, g.title AS game_title, a.title, a.description, "
+            "a.source, u.unlocked_at FROM achievement_unlocks u "
+            "JOIN achievements a ON a.achievement_id=u.achievement_id "
+            "JOIN games g ON g.game_id=a.game_id "
+            "ORDER BY g.title COLLATE NOCASE, u.unlocked_at DESC, "
+            "a.title COLLATE NOCASE"
+        ).fetchall()
+        progress_rows = _arcadium_progress_rows(connection)
+
+    groups = {}
+    for achievement in game_achievements:
+        group = groups.setdefault(
+            achievement["game_id"],
+            {
+                "game_id": achievement["game_id"],
+                "game_title": achievement["game_title"],
+                "game_achievements": [],
+                "arcadium_achievements": [],
+            },
+        )
+        group["game_achievements"].append(achievement)
+    for progress in progress_rows:
+        earned_arcadium = [
+            award for award in _arcadium_awards_for_game(progress)
+            if award["unlocked"]
+        ]
+        if not earned_arcadium:
+            continue
+        group = groups.setdefault(
+            progress["game_id"],
+            {
+                "game_id": progress["game_id"],
+                "game_title": progress["game_title"],
+                "game_achievements": [],
+                "arcadium_achievements": [],
+            },
+        )
+        group["arcadium_achievements"] = earned_arcadium
+    return sorted(
+        groups.values(),
+        key=lambda group: group["game_title"].casefold(),
+    )
 
 
 def create_game(values, database_path=None):

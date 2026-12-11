@@ -131,12 +131,30 @@ def test_achievement_tracking_routes_and_home_progress(client):
     assert b"Recent achievements" in homepage.data
     assert b"Arcadium activity" not in homepage.data
     assert b"First Night, Safe" in homepage.data
+    achievement_page = client.get("/achievements")
+    assert achievement_page.status_code == 200
+    assert achievement_page.data.count(b'href="/achievements"') == 2
+    assert b"First Night, Safe" in achievement_page.data
+    assert b"Arcadium achievements" in achievement_page.data
+    groups = db.get_earned_achievements_by_game()
+    assert [group["game_title"] for group in groups] == sorted(
+        group["game_title"] for group in groups
+    )
 
     token = csrf_token(client)
     game_id = 1
     response = client.get(f"/games/{game_id}")
     assert response.status_code == 200
     assert b"Achievement tracking" in response.data
+    assert b"Arcadium achievements" in response.data
+    for title in (
+        b"First milestone",
+        b"Explorer",
+        b"Collector",
+        b"Completionist",
+        b"Master explorer",
+    ):
+        assert title in response.data
     assert b"Achievement activity log" in response.data
     assert b"Arcadium activity" not in response.data
     assert b"Add achievement" not in response.data
@@ -149,6 +167,28 @@ def test_achievement_tracking_routes_and_home_progress(client):
         f"/games/{game_id}/achievements/1/toggle",
         data={"csrf_token": token},
     ).status_code == 404
+
+
+def test_arcadium_explorer_badge_uses_playtime_threshold(client):
+    with db.get_connection() as connection:
+        connection.execute(
+            "UPDATE games SET playtime_minutes=119 WHERE game_id=1"
+        )
+    awards = {
+        award["key"]: award
+        for award in db.get_game_arcadium_achievements(1)
+    }
+    assert awards["explorer"]["unlocked"] is False
+
+    with db.get_connection() as connection:
+        connection.execute(
+            "UPDATE games SET playtime_minutes=120 WHERE game_id=1"
+        )
+    awards = {
+        award["key"]: award
+        for award in db.get_game_arcadium_achievements(1)
+    }
+    assert awards["explorer"]["unlocked"] is True
 
 
 def test_game_info_table_has_icons_and_no_reviews(client):

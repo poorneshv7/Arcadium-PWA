@@ -238,6 +238,15 @@ def index():
     return render_template("index.html", dashboard=dashboard)
 
 
+@app.route("/achievements")
+def achievements_page():
+    achievement_groups = db.get_earned_achievements_by_game()
+    return render_template(
+        "achievements.html",
+        achievement_groups=achievement_groups,
+    )
+
+
 @app.route("/library")
 @app.route("/games")
 def library():
@@ -315,6 +324,7 @@ def game_detail(game_id):
         abort(404)
     collection = db.get_game_collection(game_id)
     achievements = db.get_game_achievements(game_id)
+    arcadium_achievements = db.get_game_arcadium_achievements(game_id)
     achievement_activity = [
         achievement for achievement in achievements if achievement["unlocked_at"]
     ]
@@ -329,7 +339,8 @@ def game_detail(game_id):
     )
     return render_template(
         "game_detail.html", game=game, collection=collection,
-        achievements=achievements, media=media,
+        achievements=achievements, arcadium_achievements=arcadium_achievements,
+        media=media,
         achievement_activity=achievement_activity,
         steam_id_configured=steam_id_configured,
         steam_api_key_configured=steam_api_key_configured,

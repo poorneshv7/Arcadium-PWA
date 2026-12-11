@@ -1,0 +1,70 @@
+{% extends "layout.html" %}
+{% from "partials/icons.html" import icon %}
+{% block title %}Achievements | Arcadium{% endblock %}
+{% block content %}
+<header class="page-heading">
+  <div>
+    <p class="eyebrow">Your progress</p>
+    <h1>Achievements</h1>
+    <p class="muted">Every earned game and Arcadium achievement, grouped by game.</p>
+  </div>
+</header>
+
+{% if achievement_groups %}
+<div class="achievement-hub">
+  {% for group in achievement_groups %}
+  <section class="achievement-game-group" aria-labelledby="achievement-game-{{ group.game_id }}">
+    <header class="achievement-game-heading">
+      <h2 id="achievement-game-{{ group.game_id }}">
+        <a href="{{ url_for('game_detail', game_id=group.game_id) }}">{{ group.game_title }}</a>
+      </h2>
+      <span class="achievement-game-count">
+        {{ group.game_achievements|length + group.arcadium_achievements|length }} earned
+      </span>
+    </header>
+
+    {% if group.game_achievements %}
+    <h3 class="achievement-group-label">Game achievements</h3>
+    <ul class="achievement-hub-list">
+      {% for achievement in group.game_achievements %}
+      <li class="achievement-hub-entry">
+        <span class="achievement-hub-icon">{{ icon('trophy') }}</span>
+        <span class="achievement-hub-copy">
+          <strong>{{ achievement.title }}</strong>
+          {% if achievement.description %}<span>{{ achievement.description }}</span>{% endif %}
+          <small>Unlocked {{ achievement.unlocked_at.replace('T', ' ')[:16] }} UTC{% if achievement.source == 'steam' %} · Synced from Steam{% endif %}</small>
+        </span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+
+    {% if group.arcadium_achievements %}
+    <h3 class="achievement-group-label">Arcadium achievements</h3>
+    <ul class="achievement-hub-list">
+      {% for achievement in group.arcadium_achievements %}
+      <li class="achievement-hub-entry">
+        <span class="achievement-hub-icon achievement-hub-icon--arcadium">{{ icon(achievement.icon) }}</span>
+        <span class="achievement-hub-copy">
+          <strong>{{ achievement.title }}</strong>
+          <span>{{ achievement.description }}</span>
+          <small>Arcadium milestone</small>
+        </span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+  </section>
+  {% endfor %}
+</div>
+{% else %}
+<section class="empty-state achievement-hub-empty">
+  <span class="achievement-hub-icon">{{ icon('trophy') }}</span>
+  <div>
+    <h2>No achievements earned yet</h2>
+    <p>As you unlock game achievements and reach Arcadium milestones, they will appear here by game.</p>
+  </div>
+  <a class="button" href="{{ url_for('library') }}">Browse your library</a>
+</section>
+{% endif %}
+{% endblock %}
