@@ -31,6 +31,22 @@
       <div><dt>Favourite</dt><dd>{{ 'Yes' if game.is_favourite else 'No' }}</dd></div>
     </dl>
     {% if game.review %}<section class="detail-section"><h2>Personal review</h2><p>{{ game.review }}</p></section>{% endif %}
+    <section class="detail-section collection-integration">
+      <div class="section-heading"><h2>Item Collection</h2><div class="toolbar-actions"><a class="button" href="{{ url_for('items', game=game.game_id) }}">View all items</a><a class="button button--primary" href="{{ url_for('item_new', game=game.game_id) }}">Add item</a></div></div>
+      <dl class="detail-grid">
+        <div><dt>Total items</dt><dd>{{ collection.totals.total or 0 }}</dd></div>
+        <div><dt>Collected</dt><dd>{{ collection.totals.collected or 0 }}</dd></div>
+        <div><dt>Missing</dt><dd>{{ collection.totals.missing or 0 }}</dd></div>
+        <div><dt>Collection completion</dt><dd>{{ collection.percentage }}%</dd></div>
+      </dl>
+      {% if collection.recent %}
+        <h3>Recently added</h3><div class="compact-list">{% for item in collection.recent %}<a href="{{ url_for('item_detail', item_id=item.item_id) }}"><span>{{ item.name }}</span><small>{{ item.category_name }}</small></a>{% endfor %}</div>
+      {% endif %}
+      {% if collection.favourites %}
+        <h3>Favourite items</h3><div class="compact-list">{% for item in collection.favourites %}<a href="{{ url_for('item_detail', item_id=item.item_id) }}"><span>{{ item.name }}</span><small>{{ item.category_name }}</small></a>{% endfor %}</div>
+      {% endif %}
+      {% if not collection.recent %}<p class="muted">This game has no catalogued items yet.</p>{% endif %}
+    </section>
   </article>
 </div>
 {% endblock %}

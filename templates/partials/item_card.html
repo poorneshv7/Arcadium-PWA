@@ -1,0 +1,16 @@
+<article class="item-card rarity--{{ item.rarity|lower|replace(' ', '-') }}">
+  <a class="item-cover" href="{{ url_for('item_detail', item_id=item.item_id) }}">
+    <img src="{{ item.image_path or url_for('static', filename='images/items/placeholder.svg') }}" alt="{{ item.name }}" loading="lazy">
+  </a>
+  <div class="item-card__body">
+    <div class="card-title-row">
+      <h3><a href="{{ url_for('item_detail', item_id=item.item_id) }}">{{ item.name }}</a></h3>
+      {% if item.is_favourite %}<span class="favourite-mark" aria-label="Favourite">★</span>{% endif %}
+    </div>
+    <p class="game-meta">{{ item.game_name }} · {{ item.category_name }}</p>
+    <div class="rarity-label">{{ item.rarity }}</div>
+    <div class="quantity-line"><span>{{ item.quantity_owned }} / {{ item.target_quantity }}</span>
+      <span>{{ 'Target reached' if item.quantity_owned >= item.target_quantity else ('Collected' if item.quantity_owned > 0 else 'Missing') }}</span>
+    </div>
+  </div>
+</article>

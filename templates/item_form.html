@@ -1,0 +1,33 @@
+{% extends "layout.html" %}
+{% block title %}{{ 'Edit' if item and item.item_id else 'Add' }} Item | Arcadium{% endblock %}
+{% block content %}
+<div class="page-heading"><div><p class="eyebrow">Item catalogue</p><h1>{{ 'Edit item' if item and item.item_id else 'Add item' }}</h1></div></div>
+<form class="game-form" method="post" action="{{ form_action }}" novalidate>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="form-grid">
+    <div class="field field--wide"><label for="name">Item name <span>*</span></label><input id="name" name="name" required maxlength="150" value="{{ item.name if item else '' }}">{% if errors.name %}<small class="field-error">{{ errors.name }}</small>{% endif %}</div>
+    <div class="field"><label for="game_id">Game <span>*</span></label><select id="game_id" name="game_id" required>{% for game in games %}<option value="{{ game.game_id }}" {% if item and (item.game_id|string == game.game_id|string) %}selected{% endif %}>{{ game.title }}</option>{% endfor %}</select>{% if errors.game_id %}<small class="field-error">{{ errors.game_id }}</small>{% endif %}</div>
+    <div class="field"><label for="category_id">Category <span>*</span></label><select id="category_id" name="category_id" required>{% for category in categories %}<option value="{{ category.category_id }}" {% if item and (item.category_id|string == category.category_id|string) %}selected{% endif %}>{{ category.name }}</option>{% endfor %}</select>{% if errors.category_id %}<small class="field-error">{{ errors.category_id }}</small>{% endif %}</div>
+    <div class="field"><label for="rarity">Rarity</label><select id="rarity" name="rarity">{% for rarity in rarities %}<option value="{{ rarity }}" {% if item and item.rarity == rarity %}selected{% elif not item and rarity == 'Unclassified' %}selected{% endif %}>{{ rarity }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="quantity_owned">Owned quantity</label><input id="quantity_owned" name="quantity_owned" type="number" min="0" value="{{ item.quantity_owned if item else 0 }}">{% if errors.quantity_owned %}<small class="field-error">{{ errors.quantity_owned }}</small>{% endif %}</div>
+    <div class="field"><label for="target_quantity">Target quantity</label><input id="target_quantity" name="target_quantity" type="number" min="1" value="{{ item.target_quantity if item else 1 }}">{% if errors.target_quantity %}<small class="field-error">{{ errors.target_quantity }}</small>{% endif %}</div>
+    <div class="field field--wide"><label for="description">Description</label><textarea id="description" name="description" maxlength="2000" rows="4">{{ item.description if item and item.description else '' }}</textarea>{% if errors.description %}<small class="field-error">{{ errors.description }}</small>{% endif %}</div>
+    <div class="field field--wide"><label for="acquisition_notes">Acquisition notes</label><textarea id="acquisition_notes" name="acquisition_notes" maxlength="2000" rows="3">{{ item.acquisition_notes if item and item.acquisition_notes else '' }}</textarea></div>
+    <div class="field field--wide"><label for="notes">Personal notes</label><textarea id="notes" name="notes" maxlength="3000" rows="3">{{ item.notes if item and item.notes else '' }}</textarea></div>
+    <input type="hidden" name="image_path" value="/static/images/items/placeholder.svg">
+    <label class="checkbox-field field--wide"><input type="checkbox" name="is_favourite" {% if item and item.is_favourite %}checked{% endif %}> Mark as favourite</label>
+  </div>
+  <section class="attribute-editor field--wide">
+    <div class="section-heading"><h2>Custom attributes</h2><button class="button" id="add-attribute" type="button">Add attribute</button></div>
+    {% if errors.attributes %}<small class="field-error">{{ errors.attributes }}</small>{% endif %}
+    <div id="attribute-fields">
+      {% if attributes %}
+        {% for index in range(attributes|length) %}
+        <div class="attribute-row"><input name="attribute_name" aria-label="Attribute name" placeholder="Name" value="{{ attributes[index] }}"><input name="attribute_value" aria-label="Attribute value" placeholder="Value" value="{{ attribute_values[index] }}"><input name="attribute_unit" aria-label="Attribute unit" placeholder="Unit" value="{{ attribute_units[index] }}"><button type="button" class="remove-attribute button button--danger" aria-label="Remove attribute">Remove</button></div>
+        {% endfor %}
+      {% endif %}
+    </div>
+  </section>
+  <div class="form-actions"><button class="button button--primary" type="submit" data-state-changing>Save item</button>{% if item and item.item_id %}<a class="button" href="{{ url_for('item_detail', item_id=item.item_id) }}">Cancel</a>{% else %}<a class="button" href="{{ url_for('items') }}">Cancel</a>{% endif %}</div>
+</form>
+{% endblock %}

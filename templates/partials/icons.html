@@ -1,0 +1,3 @@
+{% macro icon(name, label=None) -%}
+<span class="icon icon--{{ name }}" role="{% if label %}img{% else %}presentation{% endif %}"{% if label %} aria-label="{{ label }}"{% else %} aria-hidden="true"{% endif %}></span>
+{%- endmacro %}

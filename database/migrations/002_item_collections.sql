@@ -45,7 +45,7 @@ CREATE INDEX IF NOT EXISTS idx_items_name ON items(name);
 
 CREATE TABLE IF NOT EXISTS item_attributes (
     attribute_id INTEGER PRIMARY KEY,
-    item_id INTEGER NOT NOT NULL,
+    item_id INTEGER NOT NULL,
     attribute_name TEXT NOT NULL CHECK(length(trim(attribute_name)) BETWEEN 1 AND 100),
     attribute_value TEXT NOT NULL CHECK(length(trim(attribute_value)) BETWEEN 1 AND 300),
     unit TEXT CHECK(unit IS NULL OR length(unit) <= 50),

@@ -1,0 +1,18 @@
+{% extends "layout.html" %}
+{% block title %}Compare Items | Arcadium{% endblock %}
+{% block content %}
+<div class="page-heading"><div><p class="eyebrow">Comparison</p><h1>Compare Items</h1></div></div>
+{% if selected|length >= 2 %}
+<div class="comparison-table-wrap"><table class="comparison-table">
+  <thead><tr><th>Item</th>{% for entry in selected %}<th><img src="{{ entry.item.image_path }}" alt=""><strong>{{ entry.item.name }}</strong></th>{% endfor %}</tr></thead>
+  <tbody>
+    <tr><th>Rarity</th>{% for entry in selected %}<td>{{ entry.item.rarity }}</td>{% endfor %}</tr>
+    <tr><th>Category</th>{% for entry in selected %}<td>{{ entry.item.category_name }}</td>{% endfor %}</tr>
+    <tr><th>Status</th>{% for entry in selected %}<td>{{ 'Target reached' if entry.item.quantity_owned >= entry.item.target_quantity else ('Collected' if entry.item.quantity_owned > 0 else 'Missing') }}</td>{% endfor %}</tr>
+    <tr><th>Owned</th>{% for entry in selected %}<td>{{ entry.item.quantity_owned }}</td>{% endfor %}</tr>
+  </tbody>
+</table></div>
+{% else %}
+<div class="empty-state"><h2>Select compatible items</h2><p>Add two or three <code>?items=ID&amp;items=ID</code> parameters for items from the same game.</p></div>
+{% endif %}
+{% endblock %}

@@ -66,3 +66,46 @@ window.addEventListener("appinstalled", () => {
   installPrompt = null;
   if (installButton) installButton.hidden = true;
 });
+
+const itemViewToggle = document.getElementById("item-view-toggle");
+const itemGrid = document.getElementById("item-grid");
+if (itemViewToggle && itemGrid) {
+  const preference = localStorage.getItem("arcadium-item-view");
+  if (preference === "list") {
+    itemGrid.classList.add("list-view");
+    itemViewToggle.setAttribute("aria-pressed", "true");
+  }
+  itemViewToggle.addEventListener("click", () => {
+    const isList = itemGrid.classList.toggle("list-view");
+    itemViewToggle.setAttribute("aria-pressed", String(isList));
+    itemViewToggle.querySelector("span").textContent = isList ? "Grid view" : "Grid view";
+    localStorage.setItem("arcadium-item-view", isList ? "list" : "grid");
+  });
+}
+
+const attributeFields = document.getElementById("attribute-fields");
+const addAttribute = document.getElementById("add-attribute");
+if (attributeFields && addAttribute) {
+  addAttribute.addEventListener("click", () => {
+    const row = document.createElement("div");
+    row.className = "attribute-row";
+    row.innerHTML = '<input name="attribute_name" aria-label="Attribute name" placeholder="Name"><input name="attribute_value" aria-label="Attribute value" placeholder="Value"><input name="attribute_unit" aria-label="Attribute unit" placeholder="Unit"><button type="button" class="remove-attribute button button--danger" aria-label="Remove attribute">Remove</button>';
+    attributeFields.appendChild(row);
+  });
+  attributeFields.addEventListener("click", (event) => {
+    if (event.target.classList.contains("remove-attribute")) {
+      event.target.closest(".attribute-row").remove();
+    }
+  });
+}
+
+document.querySelectorAll("img").forEach((image) => {
+  image.addEventListener("error", () => {
+    if (!image.src.endsWith("/static/images/items/placeholder.svg") &&
+        !image.src.endsWith("/static/images/placeholder.svg")) {
+      image.src = image.closest(".item-card, .item-detail-cover")
+        ? "/static/images/items/placeholder.svg"
+        : "/static/images/placeholder.svg";
+    }
+  });
+});

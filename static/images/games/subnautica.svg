@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" role="img" aria-label="Subnautica original cover placeholder">
+<rect width="800" height="600" fill="#081C24"/>
+<circle cx="650" cy="150" r="180" fill="#1F7A8C" opacity=".18"/>
+<path d="M0 470 800 320v280H0Z" fill="#1F7A8C" opacity=".28"/>
+<rect x="40" y="40" width="720" height="520" rx="24" fill="none" stroke="#1F7A8C" stroke-width="4" opacity=".55"/>
+<circle cx="620" cy="390" r="100" fill="#1F7A8C" opacity=".22"/>
+<path d="M570 390h100M620 340v100" stroke="#1F7A8C" stroke-width="16" stroke-linecap="round"/>
+<text x="40" y="220" fill="#F1F5F9" font-family="Inter,Segoe UI,sans-serif" font-size="54" font-weight="800"><tspan x='40' dy='40'>Subnautica</tspan></text>
+<text x="40" y="520" fill="#1F7A8C" font-family="Inter,Segoe UI,sans-serif" font-size="18" letter-spacing="5">ARCADIUM ORIGINAL · DEPTH</text>
+</svg>

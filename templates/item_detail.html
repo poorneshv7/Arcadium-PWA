@@ -1,0 +1,42 @@
+{% extends "layout.html" %}
+{% from "partials/icons.html" import icon %}
+{% block title %}{{ item.name }} | Arcadium{% endblock %}
+{% block content %}
+<div class="detail-layout">
+  <aside class="detail-cover item-detail-cover"><img src="{{ item.image_path or url_for('static', filename='images/items/placeholder.svg') }}" alt="{{ item.name }}"></aside>
+  <article class="detail-content">
+    <p class="eyebrow"><a href="{{ url_for('game_detail', game_id=item.game_id) }}">{{ item.game_name }}</a> · {{ item.category_name }}</p>
+    <h1>{{ item.name }}</h1>
+    <div class="rarity-label rarity--{{ item.rarity|lower }}">{{ item.rarity }}</div>
+    <div class="detail-actions">
+      <a class="button button--primary" href="{{ url_for('item_edit', item_id=item.item_id) }}">{{ icon('pencil') }} <span>Edit</span></a>
+      <form method="post" action="{{ url_for('item_favourite', item_id=item.item_id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ url_for('item_detail', item_id=item.item_id) }}">
+        <button class="button" type="submit" data-state-changing>{{ icon('heart') }} <span>{{ 'Remove favourite' if item.is_favourite else 'Add favourite' }}</span></button>
+      </form>
+      <form method="post" action="{{ url_for('item_delete', item_id=item.item_id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="button button--danger" type="submit" data-confirm="Remove {{ item.name }} from the collection?" data-state-changing>{{ icon('trash-2') }} <span>Delete</span></button>
+      </form>
+    </div>
+    {% if item.description %}<section class="detail-section"><h2>About</h2><p>{{ item.description }}</p></section>{% endif %}
+    {% if item.acquisition_notes %}<section class="detail-section"><h2>Acquisition</h2><p>{{ item.acquisition_notes }}</p></section>{% endif %}
+    <dl class="detail-grid">
+      <div><dt>Collection status</dt><dd>{{ status }}</dd></div>
+      <div><dt>Owned quantity</dt><dd>{{ item.quantity_owned }}</dd></div>
+      <div><dt>Target quantity</dt><dd>{{ item.target_quantity }}</dd></div>
+      <div><dt>Favourite</dt><dd>{{ 'Yes' if item.is_favourite else 'No' }}</dd></div>
+    </dl>
+    <form class="quantity-control" method="post" action="{{ url_for('item_quantity', item_id=item.item_id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ url_for('item_detail', item_id=item.item_id) }}">
+      <label for="quantity">Owned quantity</label><input id="quantity" name="quantity" type="number" min="0" value="{{ item.quantity_owned }}" data-state-changing>
+      <button class="button" type="submit" data-state-changing>Update quantity</button>
+      <button class="button" type="submit" name="collected" value="{{ '0' if item.quantity_owned > 0 else '1' }}" data-state-changing>{{ 'Mark missing' if item.quantity_owned > 0 else 'Mark collected' }}</button>
+    </form>
+    {% if attributes %}
+    <section class="detail-section"><h2>Attributes</h2><dl class="attribute-list">{% for attribute in attributes %}<div><dt>{{ attribute.attribute_name }}</dt><dd>{{ attribute.attribute_value }}{% if attribute.unit %} {{ attribute.unit }}{% endif %}</dd></div>{% endfor %}</dl></section>
+    {% endif %}
+    {% if item.notes %}<section class="detail-section"><h2>Personal notes</h2><p>{{ item.notes }}</p></section>{% endif %}
+  </article>
+</div>
+{% endblock %}

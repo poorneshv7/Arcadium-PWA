@@ -1,15 +1,17 @@
+{% from "partials/icons.html" import icon %}
 <aside class="sidebar" aria-label="Primary navigation">
   <a class="brand" href="{{ url_for('index') }}" aria-label="Arcadium overview">
     <img src="{{ url_for('static', filename='images/logo.svg') }}" alt="" width="40" height="40">
     <span>Arcadium</span>
   </a>
   <nav class="side-nav">
-    <a class="{{ 'active' if request.endpoint == 'index' }}" href="{{ url_for('index') }}">Overview</a>
-    <a class="{{ 'active' if request.endpoint in ('library', 'game_detail', 'game_new', 'game_edit') }}" href="{{ url_for('library') }}">Game Library</a>
-    <a class="{{ 'active' if request.args.get('favourites') == '1' }}" href="{{ url_for('library', favourites='1') }}">Favourites</a>
+    <a class="{{ 'active' if request.endpoint == 'index' }}" href="{{ url_for('index') }}">{{ icon('layout-dashboard') }} <span>Overview</span></a>
+    <a class="{{ 'active' if request.endpoint in ('library', 'game_detail', 'game_new', 'game_edit') }}" href="{{ url_for('library') }}">{{ icon('library') }} <span>Game Library</span></a>
+    <a class="{{ 'active' if request.endpoint in ('items', 'item_detail', 'item_new', 'item_edit', 'item_compare') }}" href="{{ url_for('items') }}">{{ icon('package') }} <span>Item Collections</span></a>
+    <a class="{{ 'active' if request.args.get('favourites') == '1' }}" href="{{ url_for('library', favourites='1') }}">{{ icon('heart') }} <span>Favourites</span></a>
   </nav>
-  <button class="install-button" id="install-button" type="button" hidden>Install Arcadium</button>
-  <span class="connection-status" id="connection-status"><span aria-hidden="true"></span> Online</span>
+  <button class="install-button" id="install-button" type="button" hidden>{{ icon('download') }} <span>Install Arcadium</span></button>
+  <span class="connection-status" id="connection-status">{{ icon('wifi') }} <span>Online</span></span>
 </aside>
 <header class="mobile-header">
   <a class="brand" href="{{ url_for('index') }}">
@@ -17,8 +19,10 @@
     <span>Arcadium</span>
   </a>
 </header>
+{% from "partials/icons.html" import icon %}
 <nav class="bottom-nav" aria-label="Mobile navigation">
-  <a class="{{ 'active' if request.endpoint == 'index' }}" href="{{ url_for('index') }}">Overview</a>
-  <a class="{{ 'active' if request.endpoint in ('library', 'game_detail', 'game_new', 'game_edit') }}" href="{{ url_for('library') }}">Library</a>
-  <a class="{{ 'active' if request.args.get('favourites') == '1' }}" href="{{ url_for('library', favourites='1') }}">Favourites</a>
+  <a class="{{ 'active' if request.endpoint == 'index' }}" href="{{ url_for('index') }}">{{ icon('layout-dashboard') }}<span>Overview</span></a>
+  <a class="{{ 'active' if request.endpoint in ('library', 'game_detail', 'game_new', 'game_edit') }}" href="{{ url_for('library') }}">{{ icon('library') }}<span>Library</span></a>
+  <a class="{{ 'active' if request.endpoint in ('items', 'item_detail', 'item_new', 'item_edit', 'item_compare') }}" href="{{ url_for('items') }}">{{ icon('package') }}<span>Items</span></a>
+  <a class="{{ 'active' if request.args.get('favourites') == '1' }}" href="{{ url_for('library', favourites='1') }}">{{ icon('heart') }}<span>Favourites</span></a>
 </nav>
