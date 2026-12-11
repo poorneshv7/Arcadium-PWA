@@ -95,3 +95,12 @@ def test_settings_page_and_save(client):
     settings = db.get_app_settings()
     assert settings["display_name"] == "Arcadium Player"
     assert settings["library_view"] == "list"
+
+
+def test_lucide_sprite_and_icon_usage(client):
+    response = client.get("/static/icons/ui/lucide.svg")
+    assert response.status_code == 200
+    assert b'<symbol id="settings"' in response.data
+    assert b'<symbol id="wifi"' in response.data
+    settings_page = client.get("/settings")
+    assert b"lucide-icon--settings" in settings_page.data
