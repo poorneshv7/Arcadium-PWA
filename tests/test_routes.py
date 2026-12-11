@@ -215,6 +215,20 @@ def test_lucide_sprite_and_icon_usage(client):
     assert b"lucide-icon--settings" in settings_page.data
 
 
+def test_mobile_navigation_and_offline_cache_are_bounded(client):
+    homepage = client.get("/")
+    assert b'id="mobile-more-trigger"' in homepage.data
+    assert b'aria-controls="mobile-more-menu"' in homepage.data
+    assert b'id="mobile-more-menu" aria-label="More destinations" hidden' in homepage.data
+    script = client.get("/serviceworker.js").get_data(as_text=True)
+    assert 'const CACHE_NAME = "arcadium-shell-v8"' in script
+    assert '"/offline"' in script
+    assert 'if (!CACHEABLE_ASSETS.has(url.pathname)) return;' in script
+    assert 'caches.match("/offline")' in script
+    assert '"/library"' not in script
+    assert '"/settings/data/export"' not in script
+
+
 def test_leaderboard_friend_profiles_are_local_and_ranked(client):
     token = csrf_token(client)
     response = client.get("/leaderboard?metric=playtime")
