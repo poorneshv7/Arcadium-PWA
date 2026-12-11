@@ -44,7 +44,7 @@ def test_create_delete_and_favourite(client):
         "release_year": "2024",
         "description": "Test description",
         "status": "Playing",
-        "rating": "9",
+        "rating": "9.5",
         "playtime_minutes": "120",
         "cover_image": "/static/images/placeholder.svg",
         "is_favourite": "on",
@@ -53,7 +53,9 @@ def test_create_delete_and_favourite(client):
     assert response.status_code == 302
     game = db.list_games(search="Route Test")[0]
     game_id = game["game_id"]
+    assert db.get_game(game_id)["rating"] == 9.5
     assert client.get(f"/games/{game_id}").status_code == 200
+    assert b"9.5/10" in client.get(f"/games/{game_id}").data
     assert client.get(f"/games/{game_id}/edit").status_code == 404
 
     assert client.post(

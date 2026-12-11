@@ -101,7 +101,7 @@ a { color: inherit; }
 .game-grid.list-view .game-card { display: grid; grid-template-columns: 180px 1fr; }
 .game-grid.list-view .game-cover { aspect-ratio: 16/10; }
 
-.detail-layout { display: grid; grid-template-columns: minmax(260px, 420px) minmax(0, 1fr); gap: 32px; max-width: 1100px; }
+.detail-layout { display: grid; grid-template-columns: minmax(220px, .8fr) minmax(0, 1.2fr); gap: 32px; max-width: 1100px; }
 .detail-cover img { width: 100%; aspect-ratio: 4/3; object-fit: cover; border-radius: var(--radius); border: 1px solid var(--border); }
 .detail-content h1 { font-size: clamp(32px, 5vw, 52px); margin: 8px 0 20px; }
 .detail-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 24px; }

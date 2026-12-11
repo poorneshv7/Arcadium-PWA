@@ -1,6 +1,7 @@
 import os
 import secrets
 from datetime import datetime
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from uuid import uuid4
 
@@ -73,7 +74,19 @@ def validate_game(form):
     release_year = parse_optional_integer(form.get("release_year"))
     description = (form.get("description") or "").strip() or None
     status = form.get("status") or "Backlog"
-    rating = parse_optional_integer(form.get("rating"))
+    rating_value = (form.get("rating") or "").strip()
+    rating = None
+    if rating_value:
+        try:
+            decimal_rating = Decimal(rating_value)
+        except InvalidOperation:
+            decimal_rating = None
+        if (decimal_rating is None or not decimal_rating.is_finite() or
+                not Decimal("1") <= decimal_rating <= Decimal("10") or
+                decimal_rating != decimal_rating.quantize(Decimal("0.1"))):
+            errors["rating"] = "Enter a rating from 1.0 to 10.0 in 0.1 increments."
+        else:
+            rating = float(decimal_rating)
     playtime = parse_optional_integer(form.get("playtime_minutes"))
     is_favourite = 1 if form.get("is_favourite") else 0
     cover_image = form.get("cover_image") or "/static/images/placeholder.svg"
@@ -94,8 +107,6 @@ def validate_game(form):
         errors["description"] = "Description must be 2,000 characters or fewer."
     if status not in STATUSES:
         errors["status"] = "Choose a valid completion status."
-    if rating is not None and rating not in range(1, 11):
-        errors["rating"] = "Rating must be between 1 and 10."
     if release_year is not None and not 1950 <= release_year <= datetime.now().year + 5:
         errors["release_year"] = f"Release year must be between 1950 and {datetime.now().year + 5}."
     if playtime is None:
@@ -612,7 +623,7 @@ def bad_request(error):
 
 
 @app.errorhandler(413)
-def upload_too_large(error):
+def upload_too_large(_error):
     message = "Uploads must be 100 MB or smaller."
     return render_template("404.html", title="Upload too large", message=message), 413
 

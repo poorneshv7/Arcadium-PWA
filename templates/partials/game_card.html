@@ -11,7 +11,7 @@
     <p class="game-meta">{{ game.genre_name }} · {{ game.platform_name }}</p>
     <div class="card-footer">
       <span class="status status--{{ game.status|lower }}">{{ game.status }}</span>
-      {% if game.rating %}<span class="rating" aria-label="Rating {{ game.rating }} out of 10">{{ game.rating }}/10</span>{% endif %}
+      {% if game.rating is not none %}<span class="rating" aria-label="Personal rating {{ '%.1f'|format(game.rating) }} out of 10">{{ '%.1f'|format(game.rating) }}/10</span>{% endif %}
     </div>
   </div>
 </article>

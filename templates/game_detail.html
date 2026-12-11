@@ -32,7 +32,7 @@
           <tr><th scope="row"><span class="game-info-label game-info-label--platform">{{ icon('gamepad-2') }}Platform</span></th><td>{{ game.platform_name }}</td></tr>
           <tr><th scope="row"><span class="game-info-label game-info-label--year">{{ icon('activity') }}Release year</span></th><td>{{ game.release_year or 'Not recorded' }}</td></tr>
           <tr><th scope="row"><span class="game-info-label game-info-label--status">{{ icon('circle-check') }}Status</span></th><td>{{ game.status }}</td></tr>
-          <tr><th scope="row"><span class="game-info-label game-info-label--rating">{{ icon('star') }}Rating</span></th><td>{% if game.rating %}{{ game.rating }}/10{% else %}Not rated{% endif %}</td></tr>
+          <tr><th scope="row"><span class="game-info-label game-info-label--rating">{{ icon('star') }}Personal rating</span></th><td>{% if game.rating is not none %}{{ '%.1f'|format(game.rating) }}/10{% else %}Not rated{% endif %}</td></tr>
           <tr><th scope="row"><span class="game-info-label game-info-label--playtime">{{ icon('clock') }}Playtime</span></th><td>{{ (game.playtime_minutes // 60) }}h {{ game.playtime_minutes % 60 }}m</td></tr>
           <tr><th scope="row"><span class="game-info-label game-info-label--favourite">{{ icon('heart') }}Favourite</span></th><td>{{ 'Yes' if game.is_favourite else 'No' }}</td></tr>
         </tbody>
