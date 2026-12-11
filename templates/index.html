@@ -29,7 +29,7 @@
   </a>
   <a class="summary-item" href="{{ url_for('library') }}">
     <span class="summary-icon summary-icon--achievements">{{ icon('circle-check') }}</span>
-    <div><strong>0</strong><span>Tracked Achievements</span></div>
+    <div><strong>{{ dashboard.achievements.unlocked or 0 }}</strong><span>Achievements Unlocked</span></div>
   </a>
 </section>
 
@@ -48,7 +48,17 @@
       </a>
       <div class="active-game-meta">
         <div><h3><a href="{{ url_for('game_detail', game_id=game.game_id) }}">{{ game.title }}</a></h3><p>{{ game.platform_name }}</p></div>
-        <div class="active-progress"><span>{{ (game.playtime_minutes // 60) }}h {{ game.playtime_minutes % 60 }}m</span><span>Untracked</span></div>
+        <div class="active-progress">
+          <span>{{ (game.playtime_minutes // 60) }}h {{ game.playtime_minutes % 60 }}m</span>
+          {% if game.achievement_total %}
+          <span>{{ game.achievements_unlocked }}/{{ game.achievement_total }} achievements</span>
+          {% else %}
+          <span>No achievements tracked</span>
+          {% endif %}
+        </div>
+        {% if game.achievement_total %}
+        <progress class="achievement-progress" value="{{ game.achievements_unlocked }}" max="{{ game.achievement_total }}" aria-label="{{ game.achievements_unlocked }} of {{ game.achievement_total }} achievements unlocked"></progress>
+        {% endif %}
       </div>
     </article>
     {% endfor %}
@@ -73,11 +83,25 @@
     {% else %}<p class="muted">No recent activity.</p>{% endif %}
   </article>
   <article class="achievement-panel">
-    <div class="section-heading"><h2>Achievements</h2></div>
+    <div class="section-heading"><h2>Recent achievements</h2></div>
+    {% if dashboard.recent_achievements %}
+    <div class="activity-list">
+      {% for achievement in dashboard.recent_achievements %}
+      <div class="activity-row">
+        <span class="activity-icon activity-icon--achievement">{{ icon('circle-check') }}</span>
+        <div>
+          <strong>{{ achievement.title }} · {{ achievement.game_title }}</strong>
+          <small>{{ achievement.unlocked_at.replace('T', ' ')[:16] }} UTC{% if achievement.is_demo %} · Demo{% endif %}</small>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
     <div class="achievement-empty">
       {{ icon('circle-check') }}
-      <div><strong>Tracking not yet configured</strong><p>Track custom objectives from game detail pages when available.</p></div>
+      <div><strong>No achievements unlocked yet</strong><p>Track custom objectives from a game’s detail page.</p></div>
     </div>
+    {% endif %}
   </article>
 </section>
 

@@ -104,3 +104,41 @@ def test_lucide_sprite_and_icon_usage(client):
     assert b'<symbol id="wifi"' in response.data
     settings_page = client.get("/settings")
     assert b"lucide-icon--settings" in settings_page.data
+
+
+def test_achievement_tracking_routes_and_home_progress(client):
+    homepage = client.get("/")
+    assert b"achievements" in homepage.data.lower()
+    assert b"Untracked" not in homepage.data
+    assert b"Demo" in homepage.data
+
+    token = csrf_token(client)
+    game_id = 1
+    response = client.get(f"/games/{game_id}")
+    assert response.status_code == 200
+    assert b"Achievement tracking" in response.data
+    assert b"sample objectives" in response.data
+
+    response = client.post(
+        f"/games/{game_id}/achievements",
+        data={"csrf_token": token, "title": "Personal milestone", "description": "My objective"},
+    )
+    assert response.status_code == 302
+    achievement = next(
+        row for row in db.get_game_achievements(game_id)
+        if row["title"] == "Personal milestone"
+    )
+    response = client.post(
+        f"/games/{game_id}/achievements/{achievement['achievement_id']}/toggle",
+        data={"csrf_token": token},
+    )
+    assert response.status_code == 302
+    updated = next(
+        row for row in db.get_game_achievements(game_id)
+        if row["achievement_id"] == achievement["achievement_id"]
+    )
+    assert updated["unlocked_at"] is not None
+    assert client.post(
+        f"/games/{game_id}/achievements",
+        data={"title": "Missing CSRF"},
+    ).status_code == 400

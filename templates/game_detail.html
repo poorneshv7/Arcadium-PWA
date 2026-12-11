@@ -31,6 +31,41 @@
       <div><dt>Favourite</dt><dd>{{ 'Yes' if game.is_favourite else 'No' }}</dd></div>
     </dl>
     {% if game.review %}<section class="detail-section"><h2>Personal review</h2><p>{{ game.review }}</p></section>{% endif %}
+    <section class="detail-section achievement-tracking" aria-labelledby="achievement-heading">
+      <div class="section-heading">
+        <div><h2 id="achievement-heading">Achievement tracking</h2><p class="muted">Track your own objectives; Arcadium does not import official game achievement data.</p></div>
+        <strong>{{ achievements|selectattr('unlocked_at')|list|length }}/{{ achievements|length }} unlocked</strong>
+      </div>
+      {% if achievements|selectattr('is_demo')|list %}
+      <p class="demo-notice">Demo data: sample objectives and unlock times are illustrative, not verified in-game achievements.</p>
+      {% endif %}
+      {% if achievements %}
+      <ul class="achievement-tracking-list">
+        {% for achievement in achievements %}
+        <li class="tracked-achievement">
+          <div class="tracked-achievement__copy">
+            <strong>{{ achievement.title }}</strong>
+            {% if achievement.description %}<p>{{ achievement.description }}</p>{% endif %}
+            {% if achievement.unlocked_at %}<small>Unlocked {{ achievement.unlocked_at.replace('T', ' ')[:16] }} UTC</small>{% else %}<small>Not unlocked</small>{% endif %}
+            {% if achievement.is_demo %}<small class="demo-badge">Demo</small>{% endif %}
+          </div>
+          <form method="post" action="{{ url_for('achievement_toggle', game_id=game.game_id, achievement_id=achievement.achievement_id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="button" type="submit" data-state-changing>{{ 'Mark not unlocked' if achievement.unlocked_at else 'Mark unlocked' }}</button>
+          </form>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="muted">No achievements are tracked for this game yet.</p>
+      {% endif %}
+      <form class="achievement-form" method="post" action="{{ url_for('achievement_create', game_id=game.game_id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="field"><label for="achievement-title">Custom achievement title</label><input id="achievement-title" name="title" maxlength="120" required></div>
+        <div class="field"><label for="achievement-description">Description (optional)</label><input id="achievement-description" name="description" maxlength="300"></div>
+        <button class="button button--primary" type="submit" data-state-changing>Add achievement</button>
+      </form>
+    </section>
   </article>
 </div>
 {% endblock %}

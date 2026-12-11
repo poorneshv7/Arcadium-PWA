@@ -1,7 +1,7 @@
 import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -11,6 +11,7 @@ SEED_PATH = BASE_DIR / "database" / "seed.sql"
 ITEM_MIGRATION_PATH = BASE_DIR / "database" / "migrations" / "002_item_collections.sql"
 ITEM_SEED_PATH = BASE_DIR / "database" / "seed_items.sql"
 SETTINGS_MIGRATION_PATH = BASE_DIR / "database" / "migrations" / "003_app_settings.sql"
+ACHIEVEMENTS_MIGRATION_PATH = BASE_DIR / "database" / "migrations" / "004_achievements.sql"
 
 
 @contextmanager
@@ -38,8 +39,40 @@ def initialise_database(database_path=None, seed=False):
             connection.executescript(ITEM_MIGRATION_PATH.read_text(encoding="utf-8"))
         if SETTINGS_MIGRATION_PATH.exists():
             connection.executescript(SETTINGS_MIGRATION_PATH.read_text(encoding="utf-8"))
+        if ACHIEVEMENTS_MIGRATION_PATH.exists():
+            connection.executescript(ACHIEVEMENTS_MIGRATION_PATH.read_text(encoding="utf-8"))
         if seed:
             connection.executescript(SEED_PATH.read_text(encoding="utf-8"))
+        _seed_demo_achievements(connection)
+
+
+def _seed_demo_achievements(connection):
+    playing_games = connection.execute(
+        "SELECT game_id FROM games WHERE status='Playing' ORDER BY game_id"
+    ).fetchall()
+    unlock_ages_hours = (2, 6, 12, 24, 48, 72, 96, 120, 168)
+    now = datetime.now(timezone.utc)
+    for index, game in enumerate(playing_games):
+        cursor = connection.execute(
+            "INSERT OR IGNORE INTO achievements(game_id, title, description, is_demo) "
+            "VALUES (?, ?, ?, 1)",
+            (game["game_id"], "Demo: First session", "Illustrative sample objective, not an official game achievement."),
+        )
+        achievement = connection.execute(
+            "SELECT achievement_id FROM achievements WHERE game_id=? AND title=?",
+            (game["game_id"], "Demo: First session"),
+        ).fetchone()
+        if cursor.rowcount and achievement:
+            unlocked_at = now - timedelta(hours=unlock_ages_hours[index % len(unlock_ages_hours)])
+            connection.execute(
+                "INSERT OR IGNORE INTO achievement_unlocks(achievement_id, unlocked_at) VALUES (?, ?)",
+                (achievement["achievement_id"], unlocked_at.strftime("%Y-%m-%dT%H:%M:%SZ")),
+            )
+        connection.execute(
+            "INSERT OR IGNORE INTO achievements(game_id, title, description, is_demo) "
+            "VALUES (?, ?, ?, 1)",
+            (game["game_id"], "Demo: Keep exploring", "Illustrative sample objective, not an official game achievement."),
+        )
 
 
 def get_genres(database_path=None):
@@ -142,6 +175,54 @@ def get_game(game_id, database_path=None):
             "JOIN platforms p ON p.platform_id = g.platform_id "
             "WHERE g.game_id = ?", (game_id,)
         ).fetchone()
+
+
+def get_game_achievements(game_id, database_path=None):
+    with get_connection(database_path) as connection:
+        return connection.execute(
+            "SELECT a.achievement_id, a.title, a.description, a.is_demo, "
+            "u.unlocked_at FROM achievements a "
+            "LEFT JOIN achievement_unlocks u ON u.achievement_id=a.achievement_id "
+            "WHERE a.game_id=? ORDER BY u.unlocked_at IS NULL, u.unlocked_at DESC, a.title COLLATE NOCASE",
+            (game_id,),
+        ).fetchall()
+
+
+def create_achievement(game_id, title, description=None, database_path=None):
+    with get_connection(database_path) as connection:
+        if not connection.execute(
+            "SELECT 1 FROM games WHERE game_id=?", (game_id,)
+        ).fetchone():
+            return None
+        cursor = connection.execute(
+            "INSERT INTO achievements(game_id, title, description) VALUES (?, ?, ?)",
+            (game_id, title, description),
+        )
+        return cursor.lastrowid
+
+
+def toggle_achievement_unlock(game_id, achievement_id, database_path=None):
+    with get_connection(database_path) as connection:
+        achievement = connection.execute(
+            "SELECT u.achievement_id IS NOT NULL AS is_unlocked "
+            "FROM achievements a LEFT JOIN achievement_unlocks u "
+            "ON u.achievement_id=a.achievement_id "
+            "WHERE a.game_id=? AND a.achievement_id=?",
+            (game_id, achievement_id),
+        ).fetchone()
+        if not achievement:
+            return None
+        if achievement["is_unlocked"]:
+            connection.execute(
+                "DELETE FROM achievement_unlocks WHERE achievement_id=?",
+                (achievement_id,),
+            )
+            return False
+        connection.execute(
+            "INSERT INTO achievement_unlocks(achievement_id, unlocked_at) VALUES (?, ?)",
+            (achievement_id, datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")),
+        )
+        return True
 
 
 def create_game(values, database_path=None):
@@ -413,10 +494,25 @@ def get_dashboard(database_path=None):
             "ORDER BY g.created_at DESC, g.game_id DESC LIMIT 6"
         ).fetchall()
         playing = list_games(database_path, status="Playing")[:6] if False else connection.execute(
-            "SELECT g.*, ge.name AS genre_name, p.name AS platform_name "
+            "SELECT g.*, ge.name AS genre_name, p.name AS platform_name, "
+            "(SELECT COUNT(*) FROM achievements a WHERE a.game_id=g.game_id) AS achievement_total, "
+            "(SELECT COUNT(*) FROM achievements a JOIN achievement_unlocks u "
+            "ON u.achievement_id=a.achievement_id WHERE a.game_id=g.game_id) AS achievements_unlocked "
             "FROM games g JOIN genres ge ON ge.genre_id=g.genre_id "
             "JOIN platforms p ON p.platform_id=g.platform_id "
             "WHERE g.status='Playing' ORDER BY g.updated_at DESC LIMIT 6"
+        ).fetchall()
+        achievement_totals = connection.execute(
+            "SELECT COUNT(a.achievement_id) AS total, COUNT(u.achievement_id) AS unlocked "
+            "FROM achievements a LEFT JOIN achievement_unlocks u "
+            "ON u.achievement_id=a.achievement_id"
+        ).fetchone()
+        recent_achievements = connection.execute(
+            "SELECT a.title, a.is_demo, u.unlocked_at, g.game_id, g.title AS game_title "
+            "FROM achievement_unlocks u JOIN achievements a "
+            "ON a.achievement_id=u.achievement_id "
+            "JOIN games g ON g.game_id=a.game_id "
+            "ORDER BY u.unlocked_at DESC LIMIT 5"
         ).fetchall()
         favourites = connection.execute(
             "SELECT g.*, ge.name AS genre_name, p.name AS platform_name "
@@ -460,6 +556,8 @@ def get_dashboard(database_path=None):
         "totals": totals,
         "recent": recent,
         "playing": playing,
+        "achievements": achievement_totals,
+        "recent_achievements": recent_achievements,
         "favourites": favourites,
         "statuses": statuses,
         "genres": genres,

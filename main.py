@@ -255,7 +255,44 @@ def game_detail(game_id):
     if not game:
         abort(404)
     collection = db.get_game_collection(game_id)
-    return render_template("game_detail.html", game=game, collection=collection)
+    achievements = db.get_game_achievements(game_id)
+    return render_template(
+        "game_detail.html", game=game, collection=collection,
+        achievements=achievements,
+    )
+
+
+@app.route("/games/<int:game_id>/achievements", methods=["POST"])
+def achievement_create(game_id):
+    if not db.get_game(game_id):
+        abort(404)
+    title = (request.form.get("title") or "").strip()
+    description = (request.form.get("description") or "").strip() or None
+    if not title or len(title) > 120:
+        flash("Enter an achievement title of 1 to 120 characters.", "error")
+        return redirect(url_for("game_detail", game_id=game_id))
+    if description and len(description) > 300:
+        flash("Achievement descriptions must be 300 characters or fewer.", "error")
+        return redirect(url_for("game_detail", game_id=game_id))
+    try:
+        db.create_achievement(game_id, title, description)
+    except sqlite3.IntegrityError:
+        flash("An achievement with that title is already tracked for this game.", "error")
+        return redirect(url_for("game_detail", game_id=game_id))
+    flash("Custom achievement added.", "success")
+    return redirect(url_for("game_detail", game_id=game_id))
+
+
+@app.route("/games/<int:game_id>/achievements/<int:achievement_id>/toggle", methods=["POST"])
+def achievement_toggle(game_id, achievement_id):
+    unlocked = db.toggle_achievement_unlock(game_id, achievement_id)
+    if unlocked is None:
+        abort(404)
+    flash(
+        "Achievement marked as unlocked." if unlocked else "Achievement marked as not unlocked.",
+        "success",
+    )
+    return redirect(url_for("game_detail", game_id=game_id))
 
 
 @app.route("/games/<int:game_id>/edit", methods=["GET", "POST"])

@@ -9,6 +9,7 @@ under `docs/`.
 
 - Create, view, edit and delete games
 - Track status, ratings, playtime, reviews and favourites
+- Track custom game achievements, unlock progress and recent unlock activity
 - Combined search, genre, platform, status and rating filters
 - Sorting and a grid/list catalogue view
 - Database-derived overview statistics
@@ -52,6 +53,9 @@ under `docs/`.
 
 Database initialisation does not erase existing records. The demonstration seed uses
 `INSERT OR IGNORE`, so it can be run repeatedly without duplicating catalogue entries.
+The achievement migration preserves existing games and adds clearly labelled sample
+objectives and unlock times for demonstration. Add and update your own objectives from
+each game's detail page; sample entries are illustrative, not verified official achievements.
 
 ## Tests
 

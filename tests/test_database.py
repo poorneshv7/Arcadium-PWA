@@ -1,5 +1,6 @@
 import tempfile
 from pathlib import Path
+from datetime import datetime, timedelta, timezone
 import pytest
 import database_manager as db
 
@@ -62,3 +63,38 @@ def test_search_filters_sort_and_dashboard(test_database):
     dashboard = db.get_dashboard(test_database)
     assert dashboard["totals"]["total"] == 20
     assert dashboard["completed_percentage"] >= 0
+
+
+def test_demo_achievement_progress_and_unlock_dates(test_database):
+    dashboard = db.get_dashboard(test_database)
+    assert dashboard["achievements"]["total"] == 18
+    assert dashboard["achievements"]["unlocked"] == 9
+    assert dashboard["recent_achievements"]
+    assert all(game["achievement_total"] == 2 for game in dashboard["playing"])
+    assert all(game["achievements_unlocked"] == 1 for game in dashboard["playing"])
+
+    with db.get_connection(test_database) as connection:
+        unlocks = connection.execute(
+            "SELECT unlocked_at FROM achievement_unlocks"
+        ).fetchall()
+    now = datetime.now(timezone.utc)
+    ages = [
+        now - datetime.fromisoformat(row["unlocked_at"].replace("Z", "+00:00"))
+        for row in unlocks
+    ]
+    assert len(ages) == 9
+    assert all(timedelta(hours=2) <= age <= timedelta(days=7, seconds=5) for age in ages)
+
+
+def test_custom_achievement_unlock_toggle(test_database):
+    game_id = db.list_games(test_database)[0]["game_id"]
+    achievement_id = db.create_achievement(
+        game_id, "Personal milestone", "A custom objective", test_database
+    )
+    assert achievement_id is not None
+    assert db.toggle_achievement_unlock(game_id, achievement_id, test_database) is True
+    achievements = db.get_game_achievements(game_id, test_database)
+    custom = next(row for row in achievements if row["achievement_id"] == achievement_id)
+    assert custom["unlocked_at"] is not None
+    assert db.toggle_achievement_unlock(game_id, achievement_id, test_database) is False
+    assert db.toggle_achievement_unlock(game_id + 1000, achievement_id, test_database) is None
