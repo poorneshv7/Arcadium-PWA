@@ -7,9 +7,10 @@ under `docs/`.
 
 ## Features
 
-- Create, view, edit and delete games
-- Track status, ratings, playtime, reviews and favourites
-- Track custom game achievements, unlock progress and recent unlock activity
+- Create, view and delete games
+- Track status, ratings, playtime and favourites
+- Attach screenshots and supported video recordings to games
+- Display platform-synced game achievements and recent unlock activity when a provider is connected
 - Combined search, genre, platform, status and rating filters
 - Sorting and a grid/list catalogue view
 - Database-derived overview statistics
@@ -53,9 +54,11 @@ under `docs/`.
 
 Database initialisation does not erase existing records. The demonstration seed uses
 `INSERT OR IGNORE`, so it can be run repeatedly without duplicating catalogue entries.
-The achievement migration preserves existing games and adds clearly labelled sample
-objectives and unlock times for demonstration. Add and update your own objectives from
-each game's detail page; sample entries are illustrative, not verified official achievements.
+Achievement records are read-only in the interface; a verified platform integration is
+needed before Arcadium can import official achievements. Previously generated sample
+records are removed by migration 006 rather than presented as real unlocks. Game media
+is stored locally under `instance/uploads/games`, with a 100 MB per-upload limit and
+supported image/video formats shown on the game detail page.
 
 ## Tests
 

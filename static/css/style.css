@@ -106,10 +106,35 @@ a { color: inherit; }
 .detail-content h1 { font-size: clamp(32px, 5vw, 52px); margin: 8px 0 20px; }
 .detail-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 24px; }
 .detail-actions form { display: inline-flex; }
-.detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px; margin: 24px 0; }
-.detail-grid div, .detail-section { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; }
-.detail-grid dt { color: var(--muted); font-size: 13px; }.detail-grid dd { margin: 4px 0 0; }
+.detail-section { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; }
 .detail-section { margin-top: 12px; }.detail-section p { white-space: pre-wrap; }
+.detail-grid { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:24px 0; }
+.detail-grid div { background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px; }
+.detail-grid dt { color:var(--muted);font-size:13px; }.detail-grid dd { margin:4px 0 0; }
+.game-info-section h2, .game-media-section h2 { margin-top:0; }
+.game-info-table { width:100%;border-collapse:collapse; }
+.game-info-table th, .game-info-table td { width:50%;padding:11px 8px;border-bottom:1px solid var(--border);text-align:left;vertical-align:middle; }
+.game-info-table tr:last-child th, .game-info-table tr:last-child td { border-bottom:0; }
+.game-info-table th { color:var(--muted);font-size:13px;font-weight:600; }
+.game-info-label { display:inline-flex;align-items:center;gap:9px; }
+.game-info-label .lucide-icon { width:17px;height:17px; }
+.game-info-label--developer .lucide-icon { color:#38BDF8; }
+.game-info-label--publisher .lucide-icon { color:#C084FC; }
+.game-info-label--genre .lucide-icon { color:#34D399; }
+.game-info-label--platform .lucide-icon { color:#818CF8; }
+.game-info-label--year .lucide-icon { color:#FBBF24; }
+.game-info-label--status .lucide-icon { color:#34D399; }
+.game-info-label--rating .lucide-icon { color:#FBBF24; }
+.game-info-label--playtime .lucide-icon { color:#38BDF8; }
+.game-info-label--favourite .lucide-icon { color:#FB7185; }
+.game-media-upload { display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:12px;margin:12px 0 18px; }
+.game-media-upload input[type="file"] { min-height:44px;padding:8px; }
+.game-media-grid { display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px; }
+.game-media-card { min-width:0;overflow:hidden;border:1px solid var(--border);border-radius:var(--button-radius);background:rgba(255,255,255,.02); }
+.game-media-card img, .game-media-card video { display:block;width:100%;aspect-ratio:16/10;object-fit:contain;background:#0B0D14; }
+.game-media-caption { display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px; }
+.game-media-caption>span { min-width:0;overflow-wrap:anywhere;color:var(--muted);font-size:12px; }
+.game-media-caption .button { min-height:36px;padding:6px 10px; }
 
 .game-form { max-width: 900px; }
 .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 16px; }
@@ -142,7 +167,7 @@ a { color: inherit; }
   .game-grid { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px; }
   .game-card__body { padding: 10px; }
   .game-meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .filter-bar, .form-grid, .dashboard-columns, .detail-grid { grid-template-columns: 1fr; }
+  .filter-bar, .form-grid, .dashboard-columns { grid-template-columns: 1fr; }
   .field--wide { grid-column: auto; }
   .stat-grid { gap: 8px; }
   .stat-card { padding: 14px; }
@@ -205,12 +230,12 @@ a { color: inherit; }
 .activity-icon { display:grid;place-items:center;width:32px;height:32px;border-radius:8px;color:#C084FC;background:rgba(192,132,252,.13); }.activity-icon .icon { width:17px;height:17px; }
 .achievement-empty { display:flex;align-items:center;gap:12px;color:#FBBF24;border-radius:10px;background:rgba(251,191,36,.07);padding:12px; }.achievement-empty strong { color:var(--text);font-size:13px; }.achievement-empty p { margin:3px 0 0;color:var(--muted);font-size:11px; }
 .activity-icon--achievement { color:#FBBF24;background:rgba(251,191,36,.12); }
-.achievement-tracking { margin-top:20px; }.achievement-tracking .section-heading { align-items:flex-start; }.achievement-tracking .section-heading h2 { margin:0; }.achievement-tracking .section-heading p { margin:5px 0 0;font-size:12px; }.achievement-tracking-list { display:grid;gap:8px;padding:0;list-style:none; }.tracked-achievement { display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px;border:1px solid var(--border);border-radius:8px;background:rgba(255,255,255,.02); }.tracked-achievement__copy { display:grid;gap:3px; }.tracked-achievement__copy p { margin:0;color:var(--muted);font-size:13px; }.tracked-achievement__copy small { color:var(--muted);font-size:11px; }.demo-badge { color:var(--warning)!important; }.demo-notice { margin:12px 0;padding:10px 12px;border-left:3px solid var(--warning);background:rgba(251,191,36,.07);color:var(--warning);font-size:12px; }.achievement-form { display:grid;grid-template-columns:1fr 1fr auto;align-items:end;gap:10px;margin-top:16px; }
+.achievement-tracking { margin-top:20px; }.achievement-tracking .section-heading { align-items:flex-start; }.achievement-tracking .section-heading h2 { margin:0; }.achievement-tracking .section-heading p { margin:5px 0 0;font-size:12px; }.achievement-tracking-list { display:grid;gap:8px;padding:0;list-style:none; }.tracked-achievement { display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px;border:1px solid var(--border);border-radius:8px;background:rgba(255,255,255,.02); }.tracked-achievement__copy { display:grid;gap:3px; }.tracked-achievement__copy p { margin:0;color:var(--muted);font-size:13px; }.tracked-achievement__copy small { color:var(--muted);font-size:11px; }.demo-badge { color:var(--warning)!important; }.demo-notice { margin:12px 0;padding:10px 12px;border-left:3px solid var(--warning);background:rgba(251,191,36,.07);color:var(--warning);font-size:12px; }
 .bottom-nav { grid-template-columns:repeat(3,1fr)!important; }
 @media (max-width:1200px) {.active-game-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }.active-game-art { height:180px; }}
 @media (max-width:900px) {.main-content { padding-top:16px; }.dashboard-header { min-height:56px; }.quick-search { width:250px; }.summary-bar { grid-template-columns:repeat(2,minmax(0,1fr)); }.summary-item:nth-child(2) { border-right:0; }.summary-item:nth-child(-n+2) { border-bottom:1px solid var(--border); }.compact-dashboard-grid { grid-template-columns:1fr; }.active-game-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }.bottom-nav { grid-template-columns:repeat(3,1fr)!important; }}
 @media (max-width:560px) {.dashboard-header { align-items:flex-start; }.dashboard-header h1 { font-size:21px; }.quick-search { width:44px;padding:0;justify-content:center; }.quick-search input { position:absolute;width:1px;height:1px;opacity:0; }.active-game-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }.active-game-art { height:128px; }.summary-item { padding:10px; }.summary-item strong { font-size:20px; }.summary-icon { width:34px;height:34px;flex-basis:34px; }.compact-dashboard-grid { grid-template-columns:1fr; }}
-@media (max-width:720px) {.achievement-form { grid-template-columns:1fr; }.tracked-achievement { align-items:flex-start;flex-direction:column; }.achievement-tracking .section-heading { flex-direction:column; }}
+@media (max-width:720px) {.tracked-achievement { align-items:flex-start;flex-direction:column; }.achievement-tracking .section-heading { flex-direction:column; }.game-media-upload { grid-template-columns:1fr; }}
 
 .icon--settings { --icon-url:url('/static/icons/ui/settings.svg'); }.icon--user { --icon-url:url('/static/icons/ui/user.svg'); }.icon--accessibility { --icon-url:url('/static/icons/ui/accessibility.svg'); }.icon--activity { --icon-url:url('/static/icons/ui/activity.svg'); }.icon--save { --icon-url:url('/static/icons/ui/save.svg'); }.icon--download { --icon-url:url('/static/icons/ui/download.svg'); }.icon--trash-2 { --icon-url:url('/static/icons/ui/trash-2.svg'); }.icon--grid-2x2 { --icon-url:url('/static/icons/ui/grid-2x2.svg'); }.icon--list { --icon-url:url('/static/icons/ui/list.svg'); }
 .sidebar-footer { margin-top:auto; display:flex; align-items:center; justify-content:flex-end; gap:10px; border-top:1px solid var(--border); padding-top:12px; }

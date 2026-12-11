@@ -91,7 +91,7 @@
         <span class="activity-icon activity-icon--achievement">{{ icon('circle-check') }}</span>
         <div>
           <strong>{{ achievement.title }} · {{ achievement.game_title }}</strong>
-          <small>{{ achievement.unlocked_at.replace('T', ' ')[:16] }} UTC{% if achievement.is_demo %} · Demo{% endif %}</small>
+          <small>{{ achievement.unlocked_at.replace('T', ' ')[:16] }} UTC</small>
         </div>
       </div>
       {% endfor %}
@@ -99,7 +99,7 @@
     {% else %}
     <div class="achievement-empty">
       {{ icon('circle-check') }}
-      <div><strong>No achievements unlocked yet</strong><p>Track custom objectives from a game’s detail page.</p></div>
+      <div><strong>No verified achievements yet</strong><p>Connect a supported game platform to import achievement progress.</p></div>
     </div>
     {% endif %}
   </article>

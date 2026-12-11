@@ -1,22 +1,38 @@
 import os
 import secrets
 from datetime import datetime
+from pathlib import Path
+from uuid import uuid4
 
 from flask import (Flask, abort, flash, redirect, render_template, request,
-                   session, url_for)
+                   send_from_directory, session, url_for)
 import sqlite3
+from werkzeug.utils import secure_filename
 
 import database_manager as db
 
 
 app = Flask(__name__)
 app.config["SECRET_KEY"] = os.environ.get("ARCADIUM_SECRET_KEY", "arcadium-development-only")
+app.config["GAME_MEDIA_FOLDER"] = str(db.BASE_DIR / "instance" / "uploads" / "games")
+app.config["MAX_CONTENT_LENGTH"] = 100 * 1024 * 1024
 
 STATUSES = ("Backlog", "Playing", "Completed", "Abandoned", "Wishlist")
 APPROVED_COVERS = ("/static/images/placeholder.svg",)
 APPROVED_GAME_COVER_DIR = "static/images/games"
 RARITIES = ("Common", "Uncommon", "Rare", "Epic", "Legendary", "Unique", "Unclassified")
 APPROVED_ITEM_IMAGES = ("/static/images/items/placeholder.svg",)
+ALLOWED_MEDIA_TYPES = {
+    ".jpg": ("image", "image/jpeg"),
+    ".jpeg": ("image", "image/jpeg"),
+    ".png": ("image", "image/png"),
+    ".gif": ("image", "image/gif"),
+    ".webp": ("image", "image/webp"),
+    ".mp4": ("video", "video/mp4"),
+    ".m4v": ("video", "video/x-m4v"),
+    ".mov": ("video", "video/quicktime"),
+    ".webm": ("video", "video/webm"),
+}
 
 
 @app.before_request
@@ -59,7 +75,6 @@ def validate_game(form):
     status = form.get("status") or "Backlog"
     rating = parse_optional_integer(form.get("rating"))
     playtime = parse_optional_integer(form.get("playtime_minutes"))
-    review = (form.get("review") or "").strip() or None
     is_favourite = 1 if form.get("is_favourite") else 0
     cover_image = form.get("cover_image") or "/static/images/placeholder.svg"
 
@@ -77,8 +92,6 @@ def validate_game(form):
         errors["publisher"] = "Publisher must be 150 characters or fewer."
     if description and len(description) > 2000:
         errors["description"] = "Description must be 2,000 characters or fewer."
-    if review and len(review) > 3000:
-        errors["review"] = "Review must be 3,000 characters or fewer."
     if status not in STATUSES:
         errors["status"] = "Choose a valid completion status."
     if rating is not None and rating not in range(1, 11):
@@ -105,8 +118,35 @@ def validate_game(form):
         errors["platform_id"] = "Choose a valid platform."
 
     values = (title, genre_id, platform_id, developer, publisher, release_year,
-              description, status, rating, playtime, review, cover_image, is_favourite)
+              description, status, rating, playtime, None, cover_image, is_favourite)
     return errors, values
+
+
+def inspect_game_media(upload):
+    extension = Path(upload.filename).suffix.lower()
+    media_type = ALLOWED_MEDIA_TYPES.get(extension)
+    if not media_type:
+        raise ValueError("Choose a JPG, PNG, GIF or WEBP image, or an MP4, M4V, MOV or WEBM video.")
+
+    header = upload.stream.read(16)
+    upload.stream.seek(0)
+    valid_header = (
+        (extension in (".jpg", ".jpeg") and header.startswith(b"\xff\xd8\xff")) or
+        (extension == ".png" and header.startswith(b"\x89PNG\r\n\x1a\n")) or
+        (extension == ".gif" and header[:6] in (b"GIF87a", b"GIF89a")) or
+        (extension == ".webp" and header[:4] == b"RIFF" and header[8:12] == b"WEBP") or
+        (extension in (".mp4", ".m4v", ".mov") and header[4:8] == b"ftyp") or
+        (extension == ".webm" and header.startswith(b"\x1a\x45\xdf\xa3"))
+    )
+    if not valid_header:
+        raise ValueError("The file contents do not match a supported image or video format.")
+
+    original_name = secure_filename(upload.filename)[:255]
+    return original_name or f"game-media{extension}", media_type
+
+
+def game_media_path(game_id, stored_name):
+    return Path(app.config["GAME_MEDIA_FOLDER"]) / str(game_id) / stored_name
 
 
 def validate_item(form):
@@ -256,86 +296,91 @@ def game_detail(game_id):
         abort(404)
     collection = db.get_game_collection(game_id)
     achievements = db.get_game_achievements(game_id)
+    media = db.get_game_media(game_id)
     return render_template(
         "game_detail.html", game=game, collection=collection,
-        achievements=achievements,
+        achievements=achievements, media=media,
     )
 
 
-@app.route("/games/<int:game_id>/achievements", methods=["POST"])
-def achievement_create(game_id):
+@app.route("/games/<int:game_id>/media", methods=["POST"])
+def game_media_upload(game_id):
     if not db.get_game(game_id):
         abort(404)
-    title = (request.form.get("title") or "").strip()
-    description = (request.form.get("description") or "").strip() or None
-    if not title or len(title) > 120:
-        flash("Enter an achievement title of 1 to 120 characters.", "error")
-        return redirect(url_for("game_detail", game_id=game_id))
-    if description and len(description) > 300:
-        flash("Achievement descriptions must be 300 characters or fewer.", "error")
+    upload = request.files.get("media_file")
+    if not upload or not upload.filename:
+        flash("Choose a screenshot or video to upload.", "error")
         return redirect(url_for("game_detail", game_id=game_id))
     try:
-        db.create_achievement(game_id, title, description)
-    except sqlite3.IntegrityError:
-        flash("An achievement with that title is already tracked for this game.", "error")
+        original_name, (media_type, mime_type) = inspect_game_media(upload)
+    except ValueError as error:
+        flash(str(error), "error")
         return redirect(url_for("game_detail", game_id=game_id))
-    flash("Custom achievement added.", "success")
-    return redirect(url_for("game_detail", game_id=game_id))
 
-
-@app.route("/games/<int:game_id>/achievements/<int:achievement_id>/toggle", methods=["POST"])
-def achievement_toggle(game_id, achievement_id):
-    unlocked = db.toggle_achievement_unlock(game_id, achievement_id)
-    if unlocked is None:
-        abort(404)
-    flash(
-        "Achievement marked as unlocked." if unlocked else "Achievement marked as not unlocked.",
-        "success",
-    )
-    return redirect(url_for("game_detail", game_id=game_id))
-
-
-@app.route("/games/<int:game_id>/edit", methods=["GET", "POST"])
-def game_edit(game_id):
-    game = db.get_game(game_id)
-    if not game:
-        abort(404)
-    if request.method == "POST":
-        errors, values = validate_game(request.form)
-        if errors:
-            return render_template(
-                "game_form.html", game=request.form, genres=db.get_genres(),
-                platforms=db.get_platforms(), statuses=STATUSES,
-                errors=errors, form_action=url_for("game_edit", game_id=game_id),
-            ), 400
+    stored_name = f"{uuid4().hex}{Path(original_name).suffix.lower()}"
+    destination = game_media_path(game_id, stored_name)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    upload.save(destination)
+    try:
+        db.add_game_media(
+            game_id, original_name, stored_name, media_type, mime_type,
+            destination.stat().st_size,
+        )
+    except sqlite3.Error:
         try:
-            db.update_game(game_id, values)
-        except sqlite3.IntegrityError:
-            flash("A game with this title is already catalogued for that platform.", "error")
-            return render_template(
-                "game_form.html", game=request.form, genres=db.get_genres(),
-                platforms=db.get_platforms(), statuses=STATUSES,
-                errors={"title": "This title and platform combination already exists."},
-                form_action=url_for("game_edit", game_id=game_id),
-            ), 400
-        flash("Game details updated.", "success")
-        return redirect(url_for("game_detail", game_id=game_id))
+            destination.unlink()
+        except FileNotFoundError:
+            pass
+        raise
+    flash("Media added to this game.", "success")
+    return redirect(url_for("game_detail", game_id=game_id))
 
-    return render_template(
-        "game_form.html", game=game, genres=db.get_genres(),
-        platforms=db.get_platforms(), statuses=STATUSES,
-        errors={}, form_action=url_for("game_edit", game_id=game_id),
+
+@app.route("/games/<int:game_id>/media/<int:media_id>")
+def game_media_file(game_id, media_id):
+    media_file = db.get_game_media_item(game_id, media_id)
+    if not media_file:
+        abort(404)
+    response = send_from_directory(
+        Path(app.config["GAME_MEDIA_FOLDER"]) / str(game_id),
+        media_file["stored_name"],
+        mimetype=media_file["mime_type"],
+        as_attachment=False,
+        conditional=True,
     )
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
+@app.route("/games/<int:game_id>/media/<int:media_id>/delete", methods=["POST"])
+def game_media_delete(game_id, media_id):
+    media_file = db.get_game_media_item(game_id, media_id)
+    if not media_file:
+        abort(404)
+    if not db.delete_game_media(game_id, media_id):
+        abort(404)
+    try:
+        game_media_path(game_id, media_file["stored_name"]).unlink()
+    except FileNotFoundError:
+        pass
+    flash("Media removed from this game.", "success")
+    return redirect(url_for("game_detail", game_id=game_id))
 
 
 @app.route("/games/<int:game_id>/delete", methods=["POST"])
 def game_delete(game_id):
+    media_files = db.get_game_media(game_id)
     result = db.delete_game(game_id)
     if result is None:
         abort(404)
     if result < 0:
         flash("Delete the game’s associated items first. The game was not deleted.", "error")
         return redirect(url_for("game_detail", game_id=game_id))
+    for media_file in media_files:
+        try:
+            game_media_path(game_id, media_file["stored_name"]).unlink()
+        except FileNotFoundError:
+            pass
     flash("Game removed from your library.", "success")
     return redirect(url_for("library"))
 
@@ -564,6 +609,12 @@ def not_found(error):
 def bad_request(error):
     flash(error.description, "error")
     return render_template("404.html", title="Invalid request", message=error.description), 400
+
+
+@app.errorhandler(413)
+def upload_too_large(error):
+    message = "Uploads must be 100 MB or smaller."
+    return render_template("404.html", title="Upload too large", message=message), 413
 
 
 db.initialise_database()

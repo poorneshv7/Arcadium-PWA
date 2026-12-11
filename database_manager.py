@@ -1,7 +1,7 @@
 import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -12,6 +12,8 @@ ITEM_MIGRATION_PATH = BASE_DIR / "database" / "migrations" / "002_item_collectio
 ITEM_SEED_PATH = BASE_DIR / "database" / "seed_items.sql"
 SETTINGS_MIGRATION_PATH = BASE_DIR / "database" / "migrations" / "003_app_settings.sql"
 ACHIEVEMENTS_MIGRATION_PATH = BASE_DIR / "database" / "migrations" / "004_achievements.sql"
+GAME_MEDIA_MIGRATION_PATH = BASE_DIR / "database" / "migrations" / "005_game_media.sql"
+REMOVE_SAMPLE_ACHIEVEMENTS_MIGRATION_PATH = BASE_DIR / "database" / "migrations" / "006_remove_sample_achievements.sql"
 
 
 @contextmanager
@@ -41,38 +43,14 @@ def initialise_database(database_path=None, seed=False):
             connection.executescript(SETTINGS_MIGRATION_PATH.read_text(encoding="utf-8"))
         if ACHIEVEMENTS_MIGRATION_PATH.exists():
             connection.executescript(ACHIEVEMENTS_MIGRATION_PATH.read_text(encoding="utf-8"))
+        if GAME_MEDIA_MIGRATION_PATH.exists():
+            connection.executescript(GAME_MEDIA_MIGRATION_PATH.read_text(encoding="utf-8"))
+        if REMOVE_SAMPLE_ACHIEVEMENTS_MIGRATION_PATH.exists():
+            connection.executescript(
+                REMOVE_SAMPLE_ACHIEVEMENTS_MIGRATION_PATH.read_text(encoding="utf-8")
+            )
         if seed:
             connection.executescript(SEED_PATH.read_text(encoding="utf-8"))
-        _seed_demo_achievements(connection)
-
-
-def _seed_demo_achievements(connection):
-    playing_games = connection.execute(
-        "SELECT game_id FROM games WHERE status='Playing' ORDER BY game_id"
-    ).fetchall()
-    unlock_ages_hours = (2, 6, 12, 24, 48, 72, 96, 120, 168)
-    now = datetime.now(timezone.utc)
-    for index, game in enumerate(playing_games):
-        cursor = connection.execute(
-            "INSERT OR IGNORE INTO achievements(game_id, title, description, is_demo) "
-            "VALUES (?, ?, ?, 1)",
-            (game["game_id"], "Demo: First session", "Illustrative sample objective, not an official game achievement."),
-        )
-        achievement = connection.execute(
-            "SELECT achievement_id FROM achievements WHERE game_id=? AND title=?",
-            (game["game_id"], "Demo: First session"),
-        ).fetchone()
-        if cursor.rowcount and achievement:
-            unlocked_at = now - timedelta(hours=unlock_ages_hours[index % len(unlock_ages_hours)])
-            connection.execute(
-                "INSERT OR IGNORE INTO achievement_unlocks(achievement_id, unlocked_at) VALUES (?, ?)",
-                (achievement["achievement_id"], unlocked_at.strftime("%Y-%m-%dT%H:%M:%SZ")),
-            )
-        connection.execute(
-            "INSERT OR IGNORE INTO achievements(game_id, title, description, is_demo) "
-            "VALUES (?, ?, ?, 1)",
-            (game["game_id"], "Demo: Keep exploring", "Illustrative sample objective, not an official game achievement."),
-        )
 
 
 def get_genres(database_path=None):
@@ -188,43 +166,6 @@ def get_game_achievements(game_id, database_path=None):
         ).fetchall()
 
 
-def create_achievement(game_id, title, description=None, database_path=None):
-    with get_connection(database_path) as connection:
-        if not connection.execute(
-            "SELECT 1 FROM games WHERE game_id=?", (game_id,)
-        ).fetchone():
-            return None
-        cursor = connection.execute(
-            "INSERT INTO achievements(game_id, title, description) VALUES (?, ?, ?)",
-            (game_id, title, description),
-        )
-        return cursor.lastrowid
-
-
-def toggle_achievement_unlock(game_id, achievement_id, database_path=None):
-    with get_connection(database_path) as connection:
-        achievement = connection.execute(
-            "SELECT u.achievement_id IS NOT NULL AS is_unlocked "
-            "FROM achievements a LEFT JOIN achievement_unlocks u "
-            "ON u.achievement_id=a.achievement_id "
-            "WHERE a.game_id=? AND a.achievement_id=?",
-            (game_id, achievement_id),
-        ).fetchone()
-        if not achievement:
-            return None
-        if achievement["is_unlocked"]:
-            connection.execute(
-                "DELETE FROM achievement_unlocks WHERE achievement_id=?",
-                (achievement_id,),
-            )
-            return False
-        connection.execute(
-            "INSERT INTO achievement_unlocks(achievement_id, unlocked_at) VALUES (?, ?)",
-            (achievement_id, datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")),
-        )
-        return True
-
-
 def create_game(values, database_path=None):
     sql = (
         "INSERT INTO games "
@@ -235,17 +176,6 @@ def create_game(values, database_path=None):
     with get_connection(database_path) as connection:
         cursor = connection.execute(sql, values)
         return cursor.lastrowid
-
-
-def update_game(game_id, values, database_path=None):
-    sql = (
-        "UPDATE games SET title=?, genre_id=?, platform_id=?, developer=?, publisher=?, "
-        "release_year=?, description=?, status=?, rating=?, playtime_minutes=?, "
-        "review=?, cover_image=?, is_favourite=?, updated_at=? WHERE game_id=?"
-    )
-    with get_connection(database_path) as connection:
-        cursor = connection.execute(sql, (*values, datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), game_id))
-        return cursor.rowcount
 
 
 def delete_game(game_id, database_path=None):
@@ -259,6 +189,47 @@ def delete_game(game_id, database_path=None):
         if not exists:
             return None
         return connection.execute("DELETE FROM games WHERE game_id=?", (game_id,)).rowcount
+
+
+def add_game_media(game_id, original_name, stored_name, media_type, mime_type,
+                   size_bytes, database_path=None):
+    with get_connection(database_path) as connection:
+        cursor = connection.execute(
+            "INSERT INTO game_media "
+            "(game_id, original_name, stored_name, media_type, mime_type, size_bytes) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            (game_id, original_name, stored_name, media_type, mime_type, size_bytes),
+        )
+        return cursor.lastrowid
+
+
+def get_game_media(game_id, database_path=None):
+    with get_connection(database_path) as connection:
+        return connection.execute(
+            "SELECT media_id, game_id, original_name, stored_name, media_type, "
+            "mime_type, size_bytes, created_at FROM game_media "
+            "WHERE game_id=? ORDER BY created_at DESC, media_id DESC",
+            (game_id,),
+        ).fetchall()
+
+
+def get_game_media_item(game_id, media_id, database_path=None):
+    with get_connection(database_path) as connection:
+        return connection.execute(
+            "SELECT media_id, game_id, original_name, stored_name, media_type, "
+            "mime_type, size_bytes, created_at FROM game_media "
+            "WHERE game_id=? AND media_id=?",
+            (game_id, media_id),
+        ).fetchone()
+
+
+def delete_game_media(game_id, media_id, database_path=None):
+    with get_connection(database_path) as connection:
+        cursor = connection.execute(
+            "DELETE FROM game_media WHERE game_id=? AND media_id=?",
+            (game_id, media_id),
+        )
+        return cursor.rowcount
 
 
 def toggle_favourite(game_id, database_path=None):

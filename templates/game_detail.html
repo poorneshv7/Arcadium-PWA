@@ -1,4 +1,5 @@
 {% extends "layout.html" %}
+{% from "partials/icons.html" import icon %}
 {% block title %}{{ game.title }} | Arcadium{% endblock %}
 {% block content %}
 <div class="detail-layout">
@@ -9,7 +10,6 @@
     <p class="eyebrow">{{ game.genre_name }} · {{ game.platform_name }}</p>
     <h1>{{ game.title }}</h1>
     <div class="detail-actions">
-      <a class="button button--primary" href="{{ url_for('game_edit', game_id=game.game_id) }}">Edit game</a>
       <form method="post" action="{{ url_for('game_favourite', game_id=game.game_id) }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="hidden" name="next" value="{{ url_for('game_detail', game_id=game.game_id) }}">
@@ -21,24 +21,66 @@
       </form>
     </div>
     {% if game.description %}<section class="detail-section"><h2>About</h2><p>{{ game.description }}</p></section>{% endif %}
-    <dl class="detail-grid">
-      <div><dt>Developer</dt><dd>{{ game.developer or 'Not recorded' }}</dd></div>
-      <div><dt>Publisher</dt><dd>{{ game.publisher or 'Not recorded' }}</dd></div>
-      <div><dt>Release year</dt><dd>{{ game.release_year or 'Not recorded' }}</dd></div>
-      <div><dt>Status</dt><dd>{{ game.status }}</dd></div>
-      <div><dt>Rating</dt><dd>{% if game.rating %}{{ game.rating }}/10{% else %}Not rated{% endif %}</dd></div>
-      <div><dt>Playtime</dt><dd>{{ (game.playtime_minutes // 60) }}h {{ game.playtime_minutes % 60 }}m</dd></div>
-      <div><dt>Favourite</dt><dd>{{ 'Yes' if game.is_favourite else 'No' }}</dd></div>
-    </dl>
-    {% if game.review %}<section class="detail-section"><h2>Personal review</h2><p>{{ game.review }}</p></section>{% endif %}
+    <section class="detail-section game-info-section" aria-labelledby="game-info-heading">
+      <h2 id="game-info-heading">Game information</h2>
+      <table class="game-info-table">
+        <caption class="sr-only">Details for {{ game.title }}</caption>
+        <tbody>
+          <tr><th scope="row"><span class="game-info-label game-info-label--developer">{{ icon('user') }}Developer</span></th><td>{{ game.developer or 'Not recorded' }}</td></tr>
+          <tr><th scope="row"><span class="game-info-label game-info-label--publisher">{{ icon('library') }}Publisher</span></th><td>{{ game.publisher or 'Not recorded' }}</td></tr>
+          <tr><th scope="row"><span class="game-info-label game-info-label--genre">{{ icon('package') }}Genre</span></th><td>{{ game.genre_name }}</td></tr>
+          <tr><th scope="row"><span class="game-info-label game-info-label--platform">{{ icon('gamepad-2') }}Platform</span></th><td>{{ game.platform_name }}</td></tr>
+          <tr><th scope="row"><span class="game-info-label game-info-label--year">{{ icon('activity') }}Release year</span></th><td>{{ game.release_year or 'Not recorded' }}</td></tr>
+          <tr><th scope="row"><span class="game-info-label game-info-label--status">{{ icon('circle-check') }}Status</span></th><td>{{ game.status }}</td></tr>
+          <tr><th scope="row"><span class="game-info-label game-info-label--rating">{{ icon('star') }}Rating</span></th><td>{% if game.rating %}{{ game.rating }}/10{% else %}Not rated{% endif %}</td></tr>
+          <tr><th scope="row"><span class="game-info-label game-info-label--playtime">{{ icon('clock') }}Playtime</span></th><td>{{ (game.playtime_minutes // 60) }}h {{ game.playtime_minutes % 60 }}m</td></tr>
+          <tr><th scope="row"><span class="game-info-label game-info-label--favourite">{{ icon('heart') }}Favourite</span></th><td>{{ 'Yes' if game.is_favourite else 'No' }}</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="detail-section game-media-section" aria-labelledby="game-media-heading">
+      <div class="section-heading">
+        <div><h2 id="game-media-heading">Screenshots and recordings</h2><p class="muted">Add screenshots or short video recordings for this game.</p></div>
+      </div>
+      <form class="game-media-upload" method="post" enctype="multipart/form-data" action="{{ url_for('game_media_upload', game_id=game.game_id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="field"><label for="media-file">Choose an image or video (up to 100 MB)</label><input id="media-file" type="file" name="media_file" accept=".jpg,.jpeg,.png,.gif,.webp,.mp4,.m4v,.mov,.webm" required></div>
+        <button class="button button--primary" type="submit" data-state-changing>Add media</button>
+      </form>
+      {% if media %}
+      <div class="game-media-grid">
+        {% for media_file in media %}
+        <article class="game-media-card">
+          {% if media_file.media_type == 'video' %}
+          <video controls preload="metadata" aria-label="Video recording: {{ media_file.original_name }}">
+            <source src="{{ url_for('game_media_file', game_id=game.game_id, media_id=media_file.media_id) }}" type="{{ media_file.mime_type }}">
+          </video>
+          {% else %}
+          <a href="{{ url_for('game_media_file', game_id=game.game_id, media_id=media_file.media_id) }}">
+            <img src="{{ url_for('game_media_file', game_id=game.game_id, media_id=media_file.media_id) }}" alt="Screenshot: {{ media_file.original_name }}" loading="lazy">
+          </a>
+          {% endif %}
+          <div class="game-media-caption">
+            <span>{{ media_file.original_name }}</span>
+            <form method="post" action="{{ url_for('game_media_delete', game_id=game.game_id, media_id=media_file.media_id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="button button--danger" type="submit" data-confirm="Remove this media file?" data-state-changing>Remove</button>
+            </form>
+          </div>
+        </article>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="muted">No screenshots or recordings have been added.</p>
+      {% endif %}
+    </section>
+
     <section class="detail-section achievement-tracking" aria-labelledby="achievement-heading">
       <div class="section-heading">
-        <div><h2 id="achievement-heading">Achievement tracking</h2><p class="muted">Track your own objectives; Arcadium does not import official game achievement data.</p></div>
+        <div><h2 id="achievement-heading">Achievement tracking</h2><p class="muted">Achievements will be populated by a connected game platform.</p></div>
         <strong>{{ achievements|selectattr('unlocked_at')|list|length }}/{{ achievements|length }} unlocked</strong>
       </div>
-      {% if achievements|selectattr('is_demo')|list %}
-      <p class="demo-notice">Demo data: sample objectives and unlock times are illustrative, not verified in-game achievements.</p>
-      {% endif %}
       {% if achievements %}
       <ul class="achievement-tracking-list">
         {% for achievement in achievements %}
@@ -47,24 +89,13 @@
             <strong>{{ achievement.title }}</strong>
             {% if achievement.description %}<p>{{ achievement.description }}</p>{% endif %}
             {% if achievement.unlocked_at %}<small>Unlocked {{ achievement.unlocked_at.replace('T', ' ')[:16] }} UTC</small>{% else %}<small>Not unlocked</small>{% endif %}
-            {% if achievement.is_demo %}<small class="demo-badge">Demo</small>{% endif %}
           </div>
-          <form method="post" action="{{ url_for('achievement_toggle', game_id=game.game_id, achievement_id=achievement.achievement_id) }}">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <button class="button" type="submit" data-state-changing>{{ 'Mark not unlocked' if achievement.unlocked_at else 'Mark unlocked' }}</button>
-          </form>
         </li>
         {% endfor %}
       </ul>
       {% else %}
-      <p class="muted">No achievements are tracked for this game yet.</p>
+      <p class="muted">No platform achievements are connected for this game yet.</p>
       {% endif %}
-      <form class="achievement-form" method="post" action="{{ url_for('achievement_create', game_id=game.game_id) }}">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <div class="field"><label for="achievement-title">Custom achievement title</label><input id="achievement-title" name="title" maxlength="120" required></div>
-        <div class="field"><label for="achievement-description">Description (optional)</label><input id="achievement-description" name="description" maxlength="300"></div>
-        <button class="button button--primary" type="submit" data-state-changing>Add achievement</button>
-      </form>
     </section>
   </article>
 </div>

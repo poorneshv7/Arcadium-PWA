@@ -1,3 +1,4 @@
+from io import BytesIO
 import pytest
 import database_manager as db
 import main
@@ -8,11 +9,14 @@ def client(tmp_path):
     database = tmp_path / "routes.db"
     db.initialise_database(database, seed=True)
     original = db.DATABASE_PATH
+    original_media_folder = main.app.config["GAME_MEDIA_FOLDER"]
     db.DATABASE_PATH = database
+    main.app.config["GAME_MEDIA_FOLDER"] = str(tmp_path / "uploads")
     main.app.config.update(TESTING=True, SECRET_KEY="test-secret")
     with main.app.test_client() as test_client:
         yield test_client
     db.DATABASE_PATH = original
+    main.app.config["GAME_MEDIA_FOLDER"] = original_media_folder
 
 
 def csrf_token(client):
@@ -28,7 +32,7 @@ def test_overview_and_library(client):
     assert b"Game Library" in response.data
 
 
-def test_create_edit_delete_and_favourite(client):
+def test_create_delete_and_favourite(client):
     token = csrf_token(client)
     payload = {
         "csrf_token": token,
@@ -42,7 +46,6 @@ def test_create_edit_delete_and_favourite(client):
         "status": "Playing",
         "rating": "9",
         "playtime_minutes": "120",
-        "review": "Test review",
         "cover_image": "/static/images/placeholder.svg",
         "is_favourite": "on",
     }
@@ -51,10 +54,7 @@ def test_create_edit_delete_and_favourite(client):
     game = db.list_games(search="Route Test")[0]
     game_id = game["game_id"]
     assert client.get(f"/games/{game_id}").status_code == 200
-
-    payload["title"] = "Route Test Updated"
-    assert client.post(f"/games/{game_id}/edit", data=payload).status_code == 302
-    assert db.get_game(game_id)["title"] == "Route Test Updated"
+    assert client.get(f"/games/{game_id}/edit").status_code == 404
 
     assert client.post(
         f"/games/{game_id}/favourite",
@@ -110,35 +110,77 @@ def test_achievement_tracking_routes_and_home_progress(client):
     homepage = client.get("/")
     assert b"achievements" in homepage.data.lower()
     assert b"Untracked" not in homepage.data
-    assert b"Demo" in homepage.data
+    assert b"No verified achievements yet" in homepage.data
 
     token = csrf_token(client)
     game_id = 1
     response = client.get(f"/games/{game_id}")
     assert response.status_code == 200
     assert b"Achievement tracking" in response.data
-    assert b"sample objectives" in response.data
-
-    response = client.post(
-        f"/games/{game_id}/achievements",
-        data={"csrf_token": token, "title": "Personal milestone", "description": "My objective"},
-    )
-    assert response.status_code == 302
-    achievement = next(
-        row for row in db.get_game_achievements(game_id)
-        if row["title"] == "Personal milestone"
-    )
-    response = client.post(
-        f"/games/{game_id}/achievements/{achievement['achievement_id']}/toggle",
-        data={"csrf_token": token},
-    )
-    assert response.status_code == 302
-    updated = next(
-        row for row in db.get_game_achievements(game_id)
-        if row["achievement_id"] == achievement["achievement_id"]
-    )
-    assert updated["unlocked_at"] is not None
+    assert b"No platform achievements are connected" in response.data
+    assert b"Add achievement" not in response.data
+    assert b"Mark unlocked" not in response.data
     assert client.post(
         f"/games/{game_id}/achievements",
-        data={"title": "Missing CSRF"},
-    ).status_code == 400
+        data={"csrf_token": token, "title": "Personal milestone"},
+    ).status_code == 404
+    assert client.post(
+        f"/games/{game_id}/achievements/1/toggle",
+        data={"csrf_token": token},
+    ).status_code == 404
+
+
+def test_game_info_table_has_icons_and_no_reviews(client):
+    response = client.get("/games/1")
+    assert response.status_code == 200
+    assert b"game-info-table" in response.data
+    assert b"game-info-label--developer" in response.data
+    assert b"Personal review" not in response.data
+    assert b"Edit game" not in response.data
+
+
+def test_game_media_upload_serve_and_delete(client):
+    token = csrf_token(client)
+    upload_response = client.post(
+        "/games/1/media",
+        data={
+            "csrf_token": token,
+            "media_file": (BytesIO(b"\x89PNG\r\n\x1a\nvalid-test-png-data"), "capture.png"),
+        },
+        content_type="multipart/form-data",
+    )
+    assert upload_response.status_code == 302
+    media = db.get_game_media(1)
+    assert len(media) == 1
+    assert media[0]["media_type"] == "image"
+
+    detail = client.get("/games/1")
+    assert b"Screenshots and recordings" in detail.data
+    assert b"capture.png" in detail.data
+
+    served = client.get(f"/games/1/media/{media[0]['media_id']}")
+    assert served.status_code == 200
+    assert served.mimetype == "image/png"
+    assert served.headers["X-Content-Type-Options"] == "nosniff"
+    served.close()
+
+    deleted = client.post(
+        f"/games/1/media/{media[0]['media_id']}/delete",
+        data={"csrf_token": token},
+    )
+    assert deleted.status_code == 302
+    assert db.get_game_media(1) == []
+
+
+def test_reject_invalid_game_media(client):
+    token = csrf_token(client)
+    response = client.post(
+        "/games/1/media",
+        data={
+            "csrf_token": token,
+            "media_file": (BytesIO(b"<script>alert(1)</script>"), "not-image.png"),
+        },
+        content_type="multipart/form-data",
+    )
+    assert response.status_code == 302
+    assert db.get_game_media(1) == []
