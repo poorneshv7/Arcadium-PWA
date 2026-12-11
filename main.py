@@ -14,6 +14,7 @@ app.config["SECRET_KEY"] = os.environ.get("ARCADIUM_SECRET_KEY", "arcadium-devel
 
 STATUSES = ("Backlog", "Playing", "Completed", "Abandoned", "Wishlist")
 APPROVED_COVERS = ("/static/images/placeholder.svg",)
+APPROVED_GAME_COVER_DIR = "static/images/games"
 RARITIES = ("Common", "Uncommon", "Rare", "Epic", "Legendary", "Unique", "Unclassified")
 APPROVED_ITEM_IMAGES = ("/static/images/items/placeholder.svg",)
 
@@ -86,7 +87,12 @@ def validate_game(form):
     elif playtime < 0:
         errors["playtime_minutes"] = "Playtime cannot be negative."
     if cover_image not in APPROVED_COVERS:
-        errors["cover_image"] = "Choose an approved local cover."
+        relative = cover_image.removeprefix("/static/")
+        cover_path = app.static_folder + "/" + relative
+        if not (cover_image.startswith("/static/images/games/") and
+                os.path.basename(cover_image) == cover_image.rsplit("/", 1)[-1] and
+                os.path.isfile(cover_path)):
+            errors["cover_image"] = "Choose an approved local cover."
 
     valid_ids = {str(row["genre_id"]) for row in db.get_genres()}
     valid_platform_ids = {str(row["platform_id"]) for row in db.get_platforms()}

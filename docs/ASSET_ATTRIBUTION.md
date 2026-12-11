@@ -29,6 +29,37 @@ Officially licensed artwork requires a manual review and attribution update befo
 The SVG interface icons in `static/icons/ui/` are obtained from the Lucide open-source
 icon set. The Lucide licence is retained at `static/icons/ui/LUCIDE-LICENSE.txt`.
 
+## Supplied catalogue cover images
+
+The following cover files were supplied directly by the project owner and stored locally
+in `static/images/games/`:
+
+- `minecraft.jpg`
+- `terraria.jpg`
+- `forza.jpg`
+- `trackmania.jpg`
+- `eurotruck.jpg`
+- `cyberpunk2077.jpg`
+- `stray.jpg`
+- `valorant.jpg`
+- `apex.jpg`
+- `overwatch.jpg`
+- `marvel rivals.jpg`
+- `cod mw4.jpg`
+- `warframe.jpg`
+- `eldenring.jpg`
+- `rdr2.jpg`
+- `gta6.webp`
+- `gta5.png`
+- `cs2.jpg`
+- `dota2.jpg`
+- `rainbow6.jpg`
+
+Source URLs, creators and individual licences were not provided with these files.
+They remain locally supplied project assets and must not be represented as verified,
+redistributable publisher artwork. Obtain suitable licence approval before public
+release or repository distribution.
+
 No externally sourced game artwork is used in the demonstration dataset. Game titles,
 developer and publisher names, release years and descriptions identify the represented
 games but do not embed publisher-provided cover images.
