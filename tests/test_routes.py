@@ -56,6 +56,8 @@ def test_create_delete_and_favourite(client):
     assert db.get_game(game_id)["rating"] == 9.5
     assert client.get(f"/games/{game_id}").status_code == 200
     assert b"9.5/10" in client.get(f"/games/{game_id}").data
+    invalid_rating = dict(payload, title="Invalid Decimal Rating", rating="9.55")
+    assert client.post("/games/new", data=invalid_rating).status_code == 400
     assert client.get(f"/games/{game_id}/edit").status_code == 404
 
     assert client.post(

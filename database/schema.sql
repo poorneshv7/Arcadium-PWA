@@ -21,7 +21,7 @@ CREATE TABLE IF NOT EXISTS games (
     description TEXT CHECK(description IS NULL OR length(description) <= 2000),
     status TEXT NOT NULL DEFAULT 'Backlog'
         CHECK(status IN ('Backlog', 'Playing', 'Completed', 'Abandoned', 'Wishlist')),
-    rating INTEGER CHECK(rating IS NULL OR rating BETWEEN 1 AND 10),
+    rating REAL CHECK(rating IS NULL OR rating BETWEEN 1 AND 10),
     playtime_minutes INTEGER NOT NULL DEFAULT 0 CHECK(playtime_minutes >= 0),
     review TEXT CHECK(review IS NULL OR length(review) <= 3000),
     cover_image TEXT NOT NULL DEFAULT '/static/images/placeholder.svg',
