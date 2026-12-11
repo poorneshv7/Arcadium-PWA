@@ -16,7 +16,7 @@
     </div>
     <details class="filter-menu">
       <summary class="filter-menu-trigger" aria-controls="catalogue-filter-panel">
-        {{ icon('sliders-horizontal') }}<span>Filters</span>
+        {{ icon('list-filter') }}<span>Filters</span>
         <span class="filter-count" aria-label="{{ active_filter_count }} filters applied">{{ active_filter_count }}</span>
       </summary>
       <div class="filter-menu-panel" id="catalogue-filter-panel">
@@ -25,10 +25,13 @@
           <div class="field"><label for="platform">Platform</label><select id="platform" name="platform"><option value="">All platforms</option>{% for platform in platforms %}<option value="{{ platform.platform_id }}" {% if selected.platform == platform.platform_id %}selected{% endif %}>{{ platform.name }}</option>{% endfor %}</select></div>
           <div class="field"><label for="status">Status</label><select id="status" name="status"><option value="">All statuses</option>{% for status in statuses %}<option value="{{ status }}" {% if selected.status == status %}selected{% endif %}>{{ status }}</option>{% endfor %}</select></div>
           <div class="field"><label for="rating">Rating</label><select id="rating" name="rating"><option value="">Any rating</option>{% for rating in range(1,11) %}<option value="{{ rating }}" {% if selected.rating == rating %}selected{% endif %}>{{ rating }}+</option>{% endfor %}</select></div>
+          <div class="field"><label for="ownership">Ownership</label><select id="ownership" name="ownership"><option value="">Any ownership</option><option value="owned" {% if selected.ownership == 'owned' %}selected{% endif %}>Owned</option><option value="not-owned" {% if selected.ownership == 'not-owned' %}selected{% endif %}>Not owned</option><option value="unknown" {% if selected.ownership == 'unknown' %}selected{% endif %}>Not recorded</option></select></div>
+          <div class="field"><label for="installation">Installation</label><select id="installation" name="installation"><option value="">Any installation state</option><option value="installed" {% if selected.installation == 'installed' %}selected{% endif %}>Installed</option><option value="not-installed" {% if selected.installation == 'not-installed' %}selected{% endif %}>Not installed</option><option value="unknown" {% if selected.installation == 'unknown' %}selected{% endif %}>Not recorded</option></select></div>
+          <div class="field"><label for="wishlist">Wishlist</label><select id="wishlist" name="wishlist"><option value="">All wishlist states</option><option value="1" {% if selected.wishlist == '1' %}selected{% endif %}>Wishlisted</option><option value="0" {% if selected.wishlist == '0' %}selected{% endif %}>Not wishlisted</option></select></div>
           <div class="field"><label for="sort">Sort</label><select id="sort" name="sort">{% for value, option in sort_options.items() %}<option value="{{ value }}" {% if selected.sort == value %}selected{% endif %}>{{ option[1] }}</option>{% endfor %}</select></div>
         </div>
         <div class="filter-menu-actions">
-          <button class="button filter-apply" type="submit">{{ icon('check') }} Apply filters</button>
+          <button class="button filter-apply" type="submit">{{ icon('circle-check') }} Apply filters</button>
           <a class="button button--text" href="{{ url_for('library', favourites='1') if selected.favourites else url_for('library') }}">Clear filters</a>
         </div>
       </div>

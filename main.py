@@ -27,7 +27,9 @@ app.config["SECRET_KEY"] = os.environ.get("ARCADIUM_SECRET_KEY", "arcadium-devel
 app.config["GAME_MEDIA_FOLDER"] = str(db.BASE_DIR / "instance" / "uploads" / "games")
 app.config["MAX_CONTENT_LENGTH"] = 100 * 1024 * 1024
 
-STATUSES = ("Backlog", "Playing", "Completed", "Abandoned", "Wishlist")
+STATUSES = ("Backlog", "Playing", "Completed", "Abandoned")
+OWNERSHIP_STATUSES = ("owned", "not-owned", "unknown")
+INSTALLATION_STATUSES = ("installed", "not-installed", "unknown")
 APPROVED_COVERS = ("/static/images/placeholder.svg",)
 APPROVED_GAME_COVER_DIR = "static/images/games"
 RARITIES = ("Common", "Uncommon", "Rare", "Epic", "Legendary", "Unique", "Unclassified")
@@ -80,9 +82,14 @@ def validate_game(form):
     platform_id = parse_optional_integer(form.get("platform_id"))
     developer = (form.get("developer") or "").strip() or None
     publisher = (form.get("publisher") or "").strip() or None
-    release_year = parse_optional_integer(form.get("release_year"))
+    release_year_value = (form.get("release_year") or "").strip()
+    release_year = parse_optional_integer(release_year_value)
     description = (form.get("description") or "").strip() or None
     status = form.get("status") or "Backlog"
+    ownership_status = form.get("ownership_status") or "unknown"
+    installation_status = form.get("installation_status") or "unknown"
+    wishlist_value = form.get("is_wishlisted", "0")
+    is_wishlisted = 1 if wishlist_value == "1" else 0
     rating_value = (form.get("rating") or "").strip()
     rating = None
     if rating_value:
@@ -116,9 +123,20 @@ def validate_game(form):
         errors["description"] = "Description must be 2,000 characters or fewer."
     if status not in STATUSES:
         errors["status"] = "Choose a valid completion status."
-    if release_year is not None and not 1950 <= release_year <= datetime.now().year + 5:
+    if ownership_status not in OWNERSHIP_STATUSES:
+        errors["ownership_status"] = "Choose a valid ownership state."
+    if installation_status not in INSTALLATION_STATUSES:
+        errors["installation_status"] = "Choose a valid installation state."
+    if wishlist_value not in ("0", "1"):
+        errors["is_wishlisted"] = "Choose a valid wishlist state."
+    if release_year_value and release_year is None:
+        errors["release_year"] = "Enter a whole-number release year."
+    elif release_year is not None and not 1950 <= release_year <= datetime.now().year + 5:
         errors["release_year"] = f"Release year must be between 1950 and {datetime.now().year + 5}."
-    if playtime is None:
+    playtime_value = (form.get("playtime_minutes") or "").strip()
+    if playtime is None and playtime_value:
+        errors["playtime_minutes"] = "Enter playtime as a whole number of minutes."
+    elif playtime is None:
         playtime = 0
     elif playtime < 0:
         errors["playtime_minutes"] = "Playtime cannot be negative."
@@ -138,7 +156,8 @@ def validate_game(form):
         errors["platform_id"] = "Choose a valid platform."
 
     values = (title, genre_id, platform_id, developer, publisher, release_year,
-              description, status, rating, playtime, None, cover_image, is_favourite)
+              description, status, rating, playtime, None, cover_image, is_favourite,
+              ownership_status, installation_status, is_wishlisted)
     return errors, values
 
 
@@ -400,13 +419,22 @@ def library():
     if rating not in (None, *range(1, 11)):
         rating = None
     favourites = request.args.get("favourites") == "1"
+    ownership = request.args.get("ownership") or ""
+    if ownership not in ("", *OWNERSHIP_STATUSES):
+        ownership = ""
+    installation = request.args.get("installation") or ""
+    if installation not in ("", *INSTALLATION_STATUSES):
+        installation = ""
+    wishlist_value = request.args.get("wishlist")
+    wishlist = int(wishlist_value) if wishlist_value in ("0", "1") else None
     sort = request.args.get("sort") or "title-asc"
     if sort not in db.SORT_OPTIONS:
         sort = "title-asc"
 
     games = db.list_games(
         search=search, genre_id=genre_id, platform_id=platform_id, status=status,
-        rating=rating, favourites=favourites, sort=sort,
+        rating=rating, favourites=favourites, sort=sort, ownership=ownership,
+        installation=installation, wishlist=wishlist,
     )
     return render_template(
         "library.html", games=games, genres=db.get_genres(),
@@ -414,10 +442,15 @@ def library():
         sort_options=db.SORT_OPTIONS, selected={
             "q": search, "genre": genre_id, "platform": platform_id, "status": status,
             "rating": rating, "favourites": favourites, "sort": sort,
+            "ownership": ownership, "installation": installation,
+            "wishlist": "" if wishlist is None else str(wishlist),
         },
         active_filter_count=sum(
-            bool(value) for value in (search, genre_id, platform_id, status, rating)
-        ),
+            bool(value) for value in (
+                search, genre_id, platform_id, status, rating,
+                ownership, installation,
+            )
+        ) + int(wishlist is not None),
     )
 
 
@@ -429,6 +462,8 @@ def game_new():
             return render_template(
                 "game_form.html", game=request.form, genres=db.get_genres(),
                 platforms=db.get_platforms(), statuses=STATUSES,
+                ownership_statuses=OWNERSHIP_STATUSES,
+                installation_statuses=INSTALLATION_STATUSES,
                 errors=errors, form_action=url_for("game_new"),
             ), 400
         try:
@@ -438,6 +473,8 @@ def game_new():
             return render_template(
                 "game_form.html", game=request.form, genres=db.get_genres(),
                 platforms=db.get_platforms(), statuses=STATUSES,
+                ownership_statuses=OWNERSHIP_STATUSES,
+                installation_statuses=INSTALLATION_STATUSES,
                 errors={"title": "This title and platform combination already exists."},
                 form_action=url_for("game_new"),
             ), 400
@@ -447,7 +484,53 @@ def game_new():
     return render_template(
         "game_form.html", game=None, genres=db.get_genres(),
         platforms=db.get_platforms(), statuses=STATUSES,
+        ownership_statuses=OWNERSHIP_STATUSES,
+        installation_statuses=INSTALLATION_STATUSES,
         errors={}, form_action=url_for("game_new"),
+    )
+
+
+@app.route("/games/<int:game_id>/edit", methods=["GET", "POST"])
+def game_edit(game_id):
+    existing_game = db.get_game(game_id)
+    if not existing_game:
+        abort(404)
+    form_action = url_for("game_edit", game_id=game_id)
+
+    if request.method == "POST":
+        errors, values = validate_game(request.form)
+        game_form = request.form.to_dict()
+        game_form["game_id"] = game_id
+        if errors:
+            return render_template(
+                "game_form.html", game=game_form, genres=db.get_genres(),
+                platforms=db.get_platforms(), statuses=STATUSES,
+                ownership_statuses=OWNERSHIP_STATUSES,
+                installation_statuses=INSTALLATION_STATUSES,
+                errors=errors, form_action=form_action,
+            ), 400
+        try:
+            updated = db.update_game(game_id, values)
+        except sqlite3.IntegrityError:
+            return render_template(
+                "game_form.html", game=game_form, genres=db.get_genres(),
+                platforms=db.get_platforms(), statuses=STATUSES,
+                ownership_statuses=OWNERSHIP_STATUSES,
+                installation_statuses=INSTALLATION_STATUSES,
+                errors={"title": "This title and platform combination already exists."},
+                form_action=form_action,
+            ), 400
+        if not updated:
+            abort(404)
+        flash("Game details updated.", "success")
+        return redirect(url_for("game_detail", game_id=game_id))
+
+    return render_template(
+        "game_form.html", game=existing_game, genres=db.get_genres(),
+        platforms=db.get_platforms(), statuses=STATUSES,
+        ownership_statuses=OWNERSHIP_STATUSES,
+        installation_statuses=INSTALLATION_STATUSES,
+        errors={}, form_action=form_action,
     )
 
 
@@ -457,7 +540,15 @@ def game_detail(game_id):
     if not game:
         abort(404)
     collection = db.get_game_collection(game_id)
-    achievements = db.get_game_achievements(game_id)
+    all_achievements = db.get_game_achievements(game_id)
+    achievements = [
+        achievement for achievement in all_achievements
+        if achievement["source"] == "steam" and not achievement["is_demo"]
+    ]
+    sample_achievements = [
+        achievement for achievement in all_achievements
+        if achievement["is_demo"] or achievement["source"] in ("seeded", "simulated")
+    ]
     arcadium_achievements = db.get_game_arcadium_achievements(game_id)
     achievement_activity = [
         achievement for achievement in achievements if achievement["unlocked_at"]
@@ -473,7 +564,12 @@ def game_detail(game_id):
     )
     return render_template(
         "game_detail.html", game=game, collection=collection,
-        achievements=achievements, arcadium_achievements=arcadium_achievements,
+        achievements=achievements, sample_achievements=sample_achievements,
+        achievement_total=len(achievements),
+        achievement_unlocked=sum(
+            bool(achievement["unlocked_at"]) for achievement in achievements
+        ),
+        arcadium_achievements=arcadium_achievements,
         media=media,
         achievement_activity=achievement_activity,
         steam_id_configured=steam_id_configured,

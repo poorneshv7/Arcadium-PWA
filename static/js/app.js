@@ -1,5 +1,6 @@
 const onlineStatus = document.getElementById("connection-status");
 const offlineBanner = document.getElementById("offline-banner");
+let serviceWorkerRegistrationError = false;
 
 function updateConnectionStatus() {
   const online = navigator.onLine;
@@ -7,7 +8,12 @@ function updateConnectionStatus() {
     onlineStatus.classList.toggle("offline", !online);
     onlineStatus.setAttribute("aria-label", online ? "Online" : "Offline");
   }
-  if (offlineBanner) offlineBanner.hidden = online;
+  if (offlineBanner) {
+    offlineBanner.hidden = online && !serviceWorkerRegistrationError;
+    offlineBanner.textContent = online
+      ? "Offline support could not be enabled. Live pages still require the Arcadium server."
+      : "You are offline. Live database pages and changes require a connection to the Arcadium server.";
+  }
   document.querySelectorAll("[data-state-changing]").forEach((element) => {
     element.disabled = !online;
   });
@@ -41,8 +47,19 @@ if (viewToggle && gameGrid) {
 }
 
 if ("serviceWorker" in navigator) {
-  window.addEventListener("load", () => {
-    navigator.serviceWorker.register("/serviceworker.js").catch(() => {});
+  const registerArcadiumServiceWorker = () => {
+    navigator.serviceWorker.register("/serviceworker.js").then(() => {
+      serviceWorkerRegistrationError = false;
+      updateConnectionStatus();
+    }).catch((error) => {
+      console.error("Arcadium service worker registration failed.", error);
+      serviceWorkerRegistrationError = true;
+      updateConnectionStatus();
+    });
+  };
+  window.addEventListener("load", registerArcadiumServiceWorker);
+  window.addEventListener("online", () => {
+    if (serviceWorkerRegistrationError) registerArcadiumServiceWorker();
   });
 }
 
@@ -193,6 +210,37 @@ if (commandSearch && commandActions.length && commandPalette && commandSuggestio
       closeCommandSuggestions();
     });
   }
+}
+
+const mobileMoreTrigger = document.getElementById("mobile-more-trigger");
+const mobileMoreMenu = document.getElementById("mobile-more-menu");
+if (mobileMoreTrigger && mobileMoreMenu) {
+  const closeMobileMore = (returnFocus = false) => {
+    mobileMoreMenu.hidden = true;
+    mobileMoreTrigger.setAttribute("aria-expanded", "false");
+    if (returnFocus) mobileMoreTrigger.focus();
+  };
+  mobileMoreTrigger.addEventListener("click", () => {
+    const opening = mobileMoreMenu.hidden;
+    mobileMoreMenu.hidden = !opening;
+    mobileMoreTrigger.setAttribute("aria-expanded", String(opening));
+  });
+  mobileMoreMenu.addEventListener("click", (event) => {
+    if (event.target.closest("a")) closeMobileMore();
+  });
+  document.addEventListener("pointerdown", (event) => {
+    if (!mobileMoreMenu.hidden &&
+        !mobileMoreMenu.contains(event.target) &&
+        !mobileMoreTrigger.contains(event.target)) {
+      closeMobileMore();
+    }
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !mobileMoreMenu.hidden) {
+      event.preventDefault();
+      closeMobileMore(true);
+    }
+  });
 }
 
 const playSessionDialog = document.getElementById("play-session-dialog");

@@ -432,3 +432,38 @@ body[data-theme="light"] .active-status .icon { color:#4338CA; }
   .filter-menu-actions .button { width:100%; }
   .achievement-hub { grid-template-columns:1fr; }
 }
+
+:focus-visible { outline:3px solid #60A5FA;outline-offset:3px; }
+.game-state-summary { margin:10px 0 0;color:var(--muted);font-size:11px;line-height:1.5; }
+.mobile-more-trigger { min-width:0;min-height:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:0;background:transparent;color:var(--muted);font:inherit;font-size:10px;cursor:pointer; }
+.mobile-more-trigger .lucide-icon { width:18px;height:18px; }
+.mobile-more-trigger.active { color:var(--primary); }
+.mobile-more-menu { position:fixed;z-index:15;right:8px;bottom:calc(72px + env(safe-area-inset-bottom));width:min(240px,calc(100vw - 16px));padding:8px;border:1px solid var(--border);border-radius:12px;background:var(--surface);box-shadow:0 12px 30px rgba(0,0,0,.32); }
+.mobile-more-menu[hidden] { display:none; }
+.mobile-more-menu:not([hidden]) { display:grid;gap:4px; }
+.mobile-more-menu a { min-height:44px;display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;color:var(--text);text-decoration:none; }
+.mobile-more-menu a:hover,.mobile-more-menu a.active { background:var(--surface-raised);color:var(--primary); }
+.mobile-more-menu .lucide-icon { width:18px;height:18px; }
+.filter-apply { background:#7E22CE;color:#FFF; }
+.filter-apply:hover { background:#6B21A8; }
+body[data-theme="light"] .button--primary { color:#FFF; }
+body.high-contrast .podium-card--second .podium-value,
+body.high-contrast .podium-card--second .podium-medal { color:#475569; }
+body[data-theme="light"] .podium-card--second .podium-value,
+body[data-theme="light"] .podium-card--second .podium-medal { color:#475569; }
+
+@media (prefers-color-scheme:light) {
+  body[data-theme="system"] .button--primary { color:#FFF; }
+  body[data-theme="system"].high-contrast { --muted:#1F2937;--border:rgba(15,23,42,.5); }
+  body[data-theme="system"] .podium-card--second .podium-value,
+  body[data-theme="system"] .podium-card--second .podium-medal { color:#475569; }
+}
+
+@media (max-width:900px) {
+  .bottom-nav { display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;justify-content:initial;overflow:visible; }
+  .bottom-nav a,.bottom-nav .mobile-more-trigger { min-width:0;flex:initial;display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:2px;white-space:nowrap; }
+  .bottom-nav a { font-size:10px; }
+}
+@media (max-width:560px) {
+  .mobile-more-menu { right:8px;bottom:calc(72px + env(safe-area-inset-bottom)); }
+}

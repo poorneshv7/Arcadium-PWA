@@ -13,6 +13,11 @@
       <span class="status status--{{ game.status|lower }}">{{ game.status }}</span>
       {% if game.rating is not none %}<span class="rating" aria-label="Personal rating {{ '%.1f'|format(game.rating) }} out of 10">{{ '%.1f'|format(game.rating) }}/10</span>{% endif %}
     </div>
+    <p class="game-state-summary">
+      Ownership: {{ 'Owned' if game.ownership_status == 'owned' else 'Not owned' if game.ownership_status == 'not-owned' else 'Not recorded' }} ·
+      Installation: {{ 'Installed' if game.installation_status == 'installed' else 'Not installed' if game.installation_status == 'not-installed' else 'Not recorded' }} ·
+      {{ 'Wishlisted' if game.is_wishlisted else 'Not wishlisted' }}
+    </p>
     {% if game.demo_app_id %}
     <a class="button button--text" href="https://store.steampowered.com/app/{{ game.demo_app_id }}/" target="_blank" rel="noopener noreferrer">Visit demo page</a>
     {% endif %}

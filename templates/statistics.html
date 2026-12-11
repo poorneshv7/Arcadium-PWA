@@ -8,7 +8,7 @@
 
 <section class="statistics-metrics" aria-label="Gaming totals">
   <article class="statistics-metric"><span class="statistics-metric-icon statistics-metric-icon--time">{{ icon('clock') }}</span><div><strong>{{ statistics.totals.playtime_minutes // 60 }}h</strong><span>Recorded playtime</span></div></article>
-  <article class="statistics-metric"><span class="statistics-metric-icon statistics-metric-icon--achievements">{{ icon('trophy') }}</span><div><strong>{{ statistics.totals.achievement_count }}</strong><span>Achievements</span></div></article>
+  <article class="statistics-metric"><span class="statistics-metric-icon statistics-metric-icon--achievements">{{ icon('trophy') }}</span><div><strong>{{ statistics.totals.achievement_count }}</strong><span>Verified Steam achievements</span></div></article>
   <article class="statistics-metric"><span class="statistics-metric-icon statistics-metric-icon--games">{{ icon('gamepad-2') }}</span><div><strong>{{ statistics.totals.playing_count or 0 }}</strong><span>Active games</span></div></article>
   <article class="statistics-metric"><span class="statistics-metric-icon statistics-metric-icon--rating">{{ icon('star') }}</span><div><strong>{{ statistics.totals.average_rating|round(1) if statistics.totals.average_rating is not none else '—' }}</strong><span>Average rating</span></div></article>
 </section>
@@ -34,7 +34,7 @@
   </section>
 
   <section class="statistics-panel playtime-panel" aria-labelledby="playtime-split-heading">
-    <div class="section-heading"><div><h2 id="playtime-split-heading">Playtime by game</h2><p class="muted">Share of total recorded playtime</p></div></div>
+    <div class="section-heading"><div><h2 id="playtime-split-heading">Playtime by game</h2><p class="muted">Share of recorded playtime in games marked as owned</p></div></div>
     {% if statistics.pie_games %}
     <div class="playtime-pie-layout">
       <div class="playtime-pie" role="img" aria-label="Pie chart showing playtime split across games" style="background:conic-gradient({{ statistics.pie_gradient }})"></div>

@@ -1,5 +1,7 @@
 from io import BytesIO
 import json
+import re
+import xml.etree.ElementTree as ET
 import pytest
 import database_manager as db
 import main
@@ -59,7 +61,7 @@ def test_create_delete_and_favourite(client):
     assert b"9.5/10" in client.get(f"/games/{game_id}").data
     invalid_rating = dict(payload, title="Invalid Decimal Rating", rating="9.55")
     assert client.post("/games/new", data=invalid_rating).status_code == 400
-    assert client.get(f"/games/{game_id}/edit").status_code == 404
+    assert client.get(f"/games/{game_id}/edit").status_code == 200
 
     assert client.post(
         f"/games/{game_id}/favourite",
@@ -77,6 +79,62 @@ def test_create_delete_and_favourite(client):
 def test_missing_game_and_invalid_csrf(client):
     assert client.get("/games/999999").status_code == 404
     assert client.post("/games/1/delete", data={"csrf_token": "wrong"}).status_code == 400
+
+
+def test_game_edit_updates_catalogue_and_personal_tracking(client):
+    token = csrf_token(client)
+    with db.get_connection() as connection:
+        connection.execute(
+            "UPDATE games SET review='Existing private value' WHERE game_id=1"
+        )
+    page = client.get("/games/1/edit")
+    assert page.status_code == 200
+    assert b"Edit game" in page.data
+    assert b'value="Minecraft"' in page.data
+
+    response = client.post("/games/1/edit", data={
+        "csrf_token": token,
+        "title": "Updated Minecraft",
+        "genre_id": "2",
+        "platform_id": "2",
+        "developer": "Updated Developer",
+        "publisher": "Updated Publisher",
+        "release_year": "2021",
+        "description": "Updated description",
+        "status": "Completed",
+        "rating": "9.2",
+        "playtime_minutes": "375",
+        "cover_image": db.get_game(1)["cover_image"],
+        "is_favourite": "on",
+        "ownership_status": "owned",
+        "installation_status": "installed",
+        "is_wishlisted": "1",
+    })
+    assert response.status_code == 302
+    game = db.get_game(1)
+    assert game["title"] == "Updated Minecraft"
+    assert game["genre_id"] == 2
+    assert game["platform_id"] == 2
+    assert game["status"] == "Completed"
+    assert game["rating"] == 9.2
+    assert game["playtime_minutes"] == 375
+    assert game["developer"] == "Updated Developer"
+    assert game["publisher"] == "Updated Publisher"
+    assert game["description"] == "Updated description"
+    assert game["is_favourite"] == 1
+    assert game["ownership_status"] == "owned"
+    assert game["installation_status"] == "installed"
+    assert game["is_wishlisted"] == 1
+    assert game["review"] == "Existing private value"
+    detail = client.get("/games/1")
+    assert b"Edit game" in detail.data
+    assert b"Installed" in detail.data
+    wishlist = client.get(
+        "/library?ownership=owned&installation=installed&wishlist=1"
+    )
+    assert wishlist.status_code == 200
+    assert b"Updated Minecraft" in wishlist.data
+    assert b'aria-label="3 filters applied"' in wishlist.data
 
 
 def test_combined_filters_and_invalid_sort(client):
@@ -131,12 +189,28 @@ def test_settings_reject_invalid_steam_id(client):
 
 
 def test_lucide_sprite_and_icon_usage(client):
+    sprite_path = db.BASE_DIR / "static" / "icons" / "ui" / "lucide.svg"
     response = client.get("/static/icons/ui/lucide.svg")
     assert response.status_code == 200
-    assert b'<symbol id="settings"' in response.data
-    assert b'<symbol id="wifi"' in response.data
-    assert b'<symbol id="users"' in response.data
-    assert b'<symbol id="arrow-right"' in response.data
+    sprite = ET.fromstring(response.data)
+    symbols = {
+        element.attrib["id"]
+        for element in sprite.iter()
+        if element.tag.endswith("symbol")
+    }
+    template_icons = set()
+    for template_path in (db.BASE_DIR / "templates").rglob("*.html"):
+        template_icons.update(
+            re.findall(
+                r"\bicon\(['\"]([a-z0-9-]+)['\"]",
+                template_path.read_text(encoding="utf-8"),
+            )
+        )
+    template_icons.update(
+        rule["icon"] for rule in db.ARCADIUM_ACHIEVEMENT_RULES
+    )
+    assert template_icons <= symbols
+    assert sprite_path.exists()
     settings_page = client.get("/settings")
     assert b"lucide-icon--settings" in settings_page.data
 
@@ -146,7 +220,7 @@ def test_leaderboard_friend_profiles_are_local_and_ranked(client):
     response = client.get("/leaderboard?metric=playtime")
     assert response.status_code == 200
     assert b"Local friend profiles" in response.data
-    assert b"Friend totals are shared with you and stored on this device." in response.data
+    assert b"Friend totals are entered manually" in response.data
     assert b"Sample profiles are fictional examples" in response.data
 
     response = client.post("/friends", data={
@@ -189,6 +263,14 @@ def test_sample_friends_have_games_and_rank_above_player(client):
     assert db.get_leaderboard("playtime")[0]["is_sample"]
     assert b"Sample games:" in response.data
     assert b"Apex Legends" in response.data
+
+
+def test_leaderboard_uses_shared_competition_ranks_for_ties(client):
+    db.create_friend("Zero-score friend", 0, 0)
+    ranked = db.get_leaderboard("achievements")
+    player = next(entry for entry in ranked if entry["is_player"])
+    friend = next(entry for entry in ranked if entry["display_name"] == "Zero-score friend")
+    assert player["rank"] == friend["rank"]
 
 
 def test_statistics_play_sessions_and_pie_chart(client):
@@ -260,11 +342,12 @@ def test_achievement_tracking_routes_and_home_progress(client):
     assert b"Untracked" not in homepage.data
     assert b"Recent achievements" in homepage.data
     assert b"Arcadium activity" not in homepage.data
-    assert b"First Night, Safe" in homepage.data
+    assert b"First Night, Safe" not in homepage.data
+    assert b"No verified achievement activity recorded yet" in homepage.data
     achievement_page = client.get("/achievements")
     assert achievement_page.status_code == 200
     assert achievement_page.data.count(b'href="/achievements"') == 2
-    assert b"First Night, Safe" in achievement_page.data
+    assert b"First Night, Safe" not in achievement_page.data
     assert b"Arcadium achievements" in achievement_page.data
     groups = db.get_earned_achievements_by_game()
     assert [group["game_title"] for group in groups] == sorted(
@@ -287,6 +370,7 @@ def test_achievement_tracking_routes_and_home_progress(client):
         assert title in response.data
     assert b"Achievement activity log" in response.data
     assert b"Arcadium activity" not in response.data
+    assert b"Unverified sample achievements" not in response.data
     assert b"Add achievement" not in response.data
     assert b"Mark unlocked" not in response.data
     assert client.post(
@@ -297,6 +381,32 @@ def test_achievement_tracking_routes_and_home_progress(client):
         f"/games/{game_id}/achievements/1/toggle",
         data={"csrf_token": token},
     ).status_code == 404
+
+
+def test_unverified_sample_achievement_is_separate_from_activity(client):
+    with db.get_connection() as connection:
+        connection.execute(
+            "INSERT INTO achievements "
+            "(game_id, title, description, is_demo, source, provider_key) "
+            "VALUES (1, 'Sample only award', 'Illustrative data.', 0, 'seeded', "
+            "'SEED_ROUTE_SAMPLE')"
+        )
+        connection.execute(
+            "INSERT INTO achievement_unlocks(achievement_id, unlocked_at) "
+            "SELECT achievement_id, '2026-01-01T00:00:00Z' FROM achievements "
+            "WHERE provider_key='SEED_ROUTE_SAMPLE'"
+        )
+    db.initialise_database()
+
+    detail = client.get("/games/1")
+    assert detail.status_code == 200
+    assert b"Unverified sample achievements" in detail.data
+    assert b"Sample only award" in detail.data
+    assert b"Not verified by Steam" in detail.data
+    assert b"2026-01-01" not in detail.data
+    assert b"Sample only award" not in client.get("/").data
+    assert b"Sample only award" not in client.get("/achievements").data
+    assert db.get_dashboard()["achievements"]["unlocked"] == 0
 
 
 def test_arcadium_explorer_badge_uses_playtime_threshold(client):
@@ -327,7 +437,10 @@ def test_game_info_table_has_icons_and_no_reviews(client):
     assert b"game-info-table" in response.data
     assert b"game-info-label--developer" in response.data
     assert b"Personal review" not in response.data
-    assert b"Edit game" not in response.data
+    assert b"Edit game" in response.data
+    assert b"Ownership" in response.data
+    assert b"Installation" in response.data
+    assert b"Wishlist" in response.data
     assert b"Official game website" in response.data
     assert b"minecraft.net/en-us/store/minecraft-java-bedrock-edition-pc" in response.data
 

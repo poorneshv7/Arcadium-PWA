@@ -26,7 +26,7 @@
       {% endif %}
       <a class="command-action" data-command="view achievements" href="{{ url_for('achievements_page') }}">{{ icon('trophy') }}<span>View achievements</span>{{ icon('arrow-right') }}</a>
       <a class="command-action" data-command="view favourites favorites" href="{{ url_for('library', favourites='1') }}">{{ icon('heart') }}<span>View favourites</span>{{ icon('arrow-right') }}</a>
-      <a class="command-action" data-command="open wishlist" href="{{ url_for('library', status='Wishlist') }}">{{ icon('bookmark') }}<span>Open wishlist</span>{{ icon('arrow-right') }}</a>
+      <a class="command-action" data-command="open wishlist" href="{{ url_for('library', wishlist='1') }}">{{ icon('bookmark') }}<span>Open wishlist</span>{{ icon('arrow-right') }}</a>
       <a class="command-action" data-command="view statistics" href="{{ url_for('statistics_page') }}">{{ icon('chart-no-axes-combined') }}<span>View statistics</span>{{ icon('arrow-right') }}</a>
       <a class="command-action" data-command="open settings" href="{{ url_for('settings') }}">{{ icon('settings') }}<span>Open settings</span>{{ icon('arrow-right') }}</a>
     </nav>
@@ -67,11 +67,11 @@
     <span class="summary-icon summary-icon--playing">{{ icon('gamepad-2') }}</span>
     <div><strong>{{ dashboard.totals.playing or 0 }}</strong><span>Currently Playing</span></div>
   </a>
-  <a class="summary-item" href="{{ url_for('library') }}">
+  <a class="summary-item" href="{{ url_for('statistics_page') }}">
     <span class="summary-icon summary-icon--playtime">{{ icon('clock') }}</span>
     <div><strong>{{ ((dashboard.totals.playtime or 0) // 60) }}h</strong><span>Recorded Playtime</span></div>
   </a>
-  <a class="summary-item" href="{{ url_for('library') }}">
+  <a class="summary-item" href="{{ url_for('achievements_page') }}">
     <span class="summary-icon summary-icon--achievements">{{ icon('circle-check') }}</span>
     <div><strong>{{ dashboard.achievements.unlocked or 0 }}</strong><span>Achievements Unlocked</span></div>
   </a>
@@ -97,7 +97,7 @@
           {% if game.achievement_total %}
           <span>{{ game.achievements_unlocked }}/{{ game.achievement_total }} achievements</span>
           {% else %}
-          <span>No achievements tracked</span>
+          <span>No verified achievements synced</span>
           {% endif %}
         </div>
         {% if game.achievement_total %}
@@ -144,7 +144,7 @@
     {% else %}
     <div class="achievement-empty">
       {{ icon('circle-check') }}
-      <div><strong>No achievement activity recorded yet</strong><p>Connect a supported platform or record a library milestone.</p></div>
+      <div><strong>No verified achievement activity recorded yet</strong><p>Sync official Steam achievements to see verified unlocks. Arcadium milestones are listed separately.</p></div>
     </div>
     {% endif %}
   </article>

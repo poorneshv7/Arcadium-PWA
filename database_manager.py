@@ -19,6 +19,8 @@ GAME_PAGES_MIGRATION_PATH = BASE_DIR / "database" / "migrations" / "008_game_pag
 REALISTIC_ACHIEVEMENT_NAMES_MIGRATION_PATH = BASE_DIR / "database" / "migrations" / "009_realistic_achievement_names.sql"
 FRIENDS_AND_PLAY_SESSIONS_MIGRATION_PATH = BASE_DIR / "database" / "migrations" / "010_friends_and_play_sessions.sql"
 FRIEND_GAMES_MIGRATION_PATH = BASE_DIR / "database" / "migrations" / "011_friend_games.sql"
+GAME_LIBRARY_STATES_MIGRATION_PATH = BASE_DIR / "database" / "migrations" / "012_game_library_states.sql"
+CLASSIFY_SAMPLE_ACHIEVEMENTS_MIGRATION_PATH = BASE_DIR / "database" / "migrations" / "013_classify_sample_achievements.sql"
 
 STEAM_GAME_LINKS = (
     (2, "Terraria", 105600),
@@ -200,90 +202,6 @@ ARCADIUM_ACHIEVEMENT_RULES = (
     },
 )
 
-SEEDED_ACHIEVEMENT_EXAMPLES = {
-    1: (
-        ("First Night, Safe", "Build a shelter before nightfall."),
-        ("Stone Tools Ready", "Prepare a basic set of stone tools."),
-    ),
-    2: (
-        ("Through the First Night", "Make it through your first night on the surface."),
-        ("Below the Surface", "Explore underground and return with useful supplies."),
-    ),
-    6: (
-        ("Festival Arrival", "Complete an opening showcase event."),
-        ("Road Trip Ready", "Discover a new route across the festival map."),
-    ),
-    12: (
-        ("Clean Finish", "Complete a track without resetting."),
-        ("Split-Second Gain", "Improve a personal best on a familiar track."),
-    ),
-    13: (
-        ("First Delivery", "Complete a delivery and return with the cargo intact."),
-        ("Long-Haul Routine", "Finish a longer route without incident."),
-    ),
-    17: (
-        ("Welcome to the City", "Finish an early job in Night City."),
-        ("Chrome and Consequence", "Complete a mission after preparing an upgrade."),
-    ),
-    18: (
-        ("Alleys and Rooftops", "Reach a new district by exploring above street level."),
-        ("Small Clue, Big Lead", "Find a detail that moves the journey forward."),
-    ),
-    19: (
-        ("First Round Win", "Win a round in a tactical match."),
-        ("Utility Timing", "Use an ability to help secure a round."),
-    ),
-    20: (
-        ("Safe Landing", "Reach the ground and survive the opening encounter."),
-        ("Squad Follow-Through", "Stay with your squad through a fight."),
-    ),
-    21: (
-        ("Objective in Sight", "Contribute to securing an objective."),
-        ("Back in the Fight", "Rejoin the team and help win a fight."),
-    ),
-    22: (
-        ("First Team-Up", "Use a hero ability to support a teammate."),
-        ("Rivalry Turnaround", "Help your team regain control of an objective."),
-    ),
-    23: (
-        ("Mission Start", "Complete an early campaign objective."),
-        ("Clear the Route", "Secure a path through a contested area."),
-    ),
-    24: (
-        ("Awakening", "Complete an early mission and return to the Orbiter."),
-        ("Loadout Ready", "Equip a new weapon or Warframe configuration."),
-    ),
-    25: (
-        ("Grace and Guidance", "Rest at a site of grace beyond the opening area."),
-        ("A Worthy Challenge", "Defeat an optional foe after learning its pattern."),
-    ),
-    26: (
-        ("First Camp", "Return to camp after an early ride."),
-        ("A Wider Horizon", "Discover a new location while exploring."),
-    ),
-    27: (
-        ("First Move in Leonida", "Complete an early story task in Leonida."),
-        ("The City Opens Up", "Explore a new district after an early job."),
-    ),
-    28: (
-        ("First Score", "Complete an early story mission and regroup."),
-        ("Across the County", "Visit a new area of Los Santos or Blaine County."),
-    ),
-    29: (
-        ("Opening Round", "Win your first round in a match."),
-        ("Economy in Check", "Buy strategically and help secure a round."),
-    ),
-    30: (
-        ("Lane Advantage", "Earn an early lane advantage with your team."),
-        ("Fight Together", "Join a team fight and help secure an objective."),
-    ),
-    31: (
-        ("First Extraction", "Complete an objective and leave the mission safely."),
-        ("Operator Support", "Support your squad through a difficult encounter."),
-    ),
-}
-
-
 @contextmanager
 def get_connection(database_path=None):
     path = Path(database_path) if database_path else DATABASE_PATH
@@ -350,6 +268,17 @@ def initialise_database(database_path=None, seed=False):
             connection.executescript(
                 FRIEND_GAMES_MIGRATION_PATH.read_text(encoding="utf-8")
             )
+        game_columns = {
+            row["name"] for row in connection.execute("PRAGMA table_info(games)")
+        }
+        if "ownership_status" not in game_columns:
+            connection.executescript(
+                GAME_LIBRARY_STATES_MIGRATION_PATH.read_text(encoding="utf-8")
+            )
+        if CLASSIFY_SAMPLE_ACHIEVEMENTS_MIGRATION_PATH.exists():
+            connection.executescript(
+                CLASSIFY_SAMPLE_ACHIEVEMENTS_MIGRATION_PATH.read_text(encoding="utf-8")
+            )
         friend_columns = {
             row["name"] for row in connection.execute("PRAGMA table_info(friends)")
         }
@@ -400,7 +329,6 @@ def initialise_database(database_path=None, seed=False):
                     "external_url=excluded.external_url, link_label=excluded.link_label",
                     (external_url, link_label, game_id, title),
                 )
-        _seed_achievement_examples(connection)
         _seed_sample_friends(connection)
 
 
@@ -433,71 +361,6 @@ def _seed_sample_friends(connection):
     connection.execute(
         "INSERT INTO app_settings(key, value) VALUES ('sample_friends_seeded', '1') "
         "ON CONFLICT(key) DO UPDATE SET value=excluded.value"
-    )
-
-
-def _seed_achievement_examples(connection):
-    setting = connection.execute(
-        "SELECT value FROM app_settings WHERE key='achievement_samples_seeded'"
-    ).fetchone()
-    games = connection.execute(
-        "SELECT game_id FROM games ORDER BY game_id"
-    ).fetchall()
-    if not games or (setting and setting["value"] == "1"):
-        return
-
-    now = datetime.now(timezone.utc)
-    last_index = max(len(games) - 1, 1)
-    for index, game in enumerate(games):
-        examples = SEEDED_ACHIEVEMENT_EXAMPLES.get(game["game_id"])
-        existing = connection.execute(
-            "SELECT 1 FROM achievements WHERE game_id=? LIMIT 1",
-            (game["game_id"],),
-        ).fetchone()
-        if existing or not examples:
-            continue
-        unlocked_title, unlocked_description = examples[0]
-        locked_title, locked_description = examples[1]
-        connection.execute(
-            "INSERT INTO achievements "
-            "(game_id, title, description, is_demo, source, provider_key) "
-            "VALUES (?, ?, ?, 0, 'seeded', ?)",
-            (
-                game["game_id"],
-                unlocked_title,
-                unlocked_description,
-                "SEED_FIRST_SESSION",
-            ),
-        )
-        achievement_id = connection.execute(
-            "SELECT achievement_id FROM achievements "
-            "WHERE game_id=? AND title=?",
-            (game["game_id"], unlocked_title),
-        ).fetchone()["achievement_id"]
-        hours_ago = 2 + round(index * 166 / last_index)
-        unlocked_at = (now - timedelta(hours=hours_ago)).strftime(
-            "%Y-%m-%dT%H:%M:%SZ"
-        )
-        connection.execute(
-            "INSERT INTO achievement_unlocks (achievement_id, unlocked_at) "
-            "VALUES (?, ?)",
-            (achievement_id, unlocked_at),
-        )
-        connection.execute(
-            "INSERT INTO achievements "
-            "(game_id, title, description, is_demo, source, provider_key) "
-            "VALUES (?, ?, ?, 0, 'seeded', ?)",
-            (
-                game["game_id"],
-                locked_title,
-                locked_description,
-                "SEED_KEEP_EXPLORING",
-            ),
-        )
-    connection.execute(
-        "INSERT INTO app_settings (key, value) "
-        "VALUES ('achievement_samples_seeded', '1') "
-        "ON CONFLICT(key) DO UPDATE SET value='1'"
     )
 
 
@@ -606,7 +469,9 @@ def get_leaderboard(metric="achievements", database_path=None):
             "SELECT COALESCE((SELECT value FROM app_settings WHERE key='display_name'), "
             "'Player') AS display_name, "
             "(SELECT COALESCE(SUM(playtime_minutes), 0) FROM games) AS playtime_minutes, "
-            "(SELECT COUNT(*) FROM achievement_unlocks) AS achievement_count"
+            "(SELECT COUNT(*) FROM achievement_unlocks u "
+            "JOIN achievements a ON a.achievement_id=u.achievement_id "
+            "WHERE a.source='steam' AND a.is_demo=0) AS achievement_count"
         ).fetchone()
         friends = connection.execute(
             "SELECT f.friend_id, f.display_name, f.achievement_count, "
@@ -640,7 +505,14 @@ def get_leaderboard(metric="achievements", database_path=None):
     entries.sort(
         key=lambda entry: (-entry[score_key], entry["display_name"].casefold())
     )
-    for rank, entry in enumerate(entries, start=1):
+    previous_score = None
+    current_rank = 0
+    for position, entry in enumerate(entries, start=1):
+        score = entry[score_key]
+        if score != previous_score:
+            current_rank = position
+            previous_score = score
+        rank = current_rank
         entry["rank"] = rank
     return entries
 
@@ -674,7 +546,9 @@ def get_statistics(database_path=None):
         ).fetchone()
         totals = dict(totals)
         totals["achievement_count"] = connection.execute(
-            "SELECT COUNT(*) AS count FROM achievement_unlocks"
+            "SELECT COUNT(*) AS count FROM achievement_unlocks u "
+            "JOIN achievements a ON a.achievement_id=u.achievement_id "
+            "WHERE a.source='steam' AND a.is_demo=0"
         ).fetchone()["count"]
         session_rows = connection.execute(
             "SELECT substr(played_at, 1, 10) AS session_day, "
@@ -690,7 +564,8 @@ def get_statistics(database_path=None):
         ).fetchall()
         pie_games = connection.execute(
             "SELECT game_id, title, playtime_minutes FROM games "
-            "WHERE playtime_minutes > 0 ORDER BY playtime_minutes DESC, "
+            "WHERE ownership_status='owned' AND playtime_minutes > 0 "
+            "ORDER BY playtime_minutes DESC, "
             "title COLLATE NOCASE"
         ).fetchall()
 
@@ -717,7 +592,8 @@ def get_statistics(database_path=None):
 
     pie_games = [dict(game) for game in pie_games]
     palette = ("#818CF8", "#38BDF8", "#34D399", "#C084FC", "#FBBF24", "#F472B6")
-    total_minutes = totals["playtime_minutes"]
+    owned_playtime_minutes = sum(game["playtime_minutes"] for game in pie_games)
+    total_minutes = owned_playtime_minutes
     angle = 0.0
     gradient_segments = []
     for index, game in enumerate(pie_games):
@@ -737,6 +613,7 @@ def get_statistics(database_path=None):
         "weekly_activity": weekly_activity,
         "most_played": [dict(game) for game in most_played],
         "pie_games": pie_games,
+        "owned_playtime_minutes": owned_playtime_minutes,
         "pie_gradient": (
             ", ".join(gradient_segments)
             if gradient_segments
@@ -792,7 +669,8 @@ SORT_OPTIONS = {
 
 
 def list_games(database_path=None, search="", genre_id=None, platform_id=None,
-               status="", rating=None, favourites=False, sort="title-asc"):
+               status="", rating=None, favourites=False, sort="title-asc",
+               ownership="", installation="", wishlist=None):
     clauses = []
     parameters = []
     if search:
@@ -813,6 +691,15 @@ def list_games(database_path=None, search="", genre_id=None, platform_id=None,
         parameters.append(rating)
     if favourites:
         clauses.append("g.is_favourite = 1")
+    if ownership:
+        clauses.append("g.ownership_status = ?")
+        parameters.append(ownership)
+    if installation:
+        clauses.append("g.installation_status = ?")
+        parameters.append(installation)
+    if wishlist is not None:
+        clauses.append("g.is_wishlisted = ?")
+        parameters.append(int(wishlist))
 
     where_sql = (" WHERE " + " AND ".join(clauses)) if clauses else ""
     order_sql = SORT_OPTIONS.get(sort, SORT_OPTIONS["title-asc"])[0]
@@ -937,7 +824,8 @@ def get_game_achievements(game_id, database_path=None):
             "SELECT a.achievement_id, a.title, a.description, a.is_demo, a.source, "
             "u.unlocked_at FROM achievements a "
             "LEFT JOIN achievement_unlocks u ON u.achievement_id=a.achievement_id "
-            "WHERE a.game_id=? ORDER BY u.unlocked_at IS NULL, u.unlocked_at DESC, a.title COLLATE NOCASE",
+            "WHERE a.game_id=? ORDER BY a.is_demo, u.unlocked_at IS NULL, "
+            "u.unlocked_at DESC, a.title COLLATE NOCASE",
             (game_id,),
         ).fetchall()
 
@@ -945,11 +833,13 @@ def get_game_achievements(game_id, database_path=None):
 def _arcadium_progress_rows(connection, game_id=None):
     sql = (
         "SELECT g.game_id, g.title AS game_title, g.cover_image, g.playtime_minutes, "
-        "(SELECT COUNT(*) FROM achievements a WHERE a.game_id=g.game_id) "
+        "(SELECT COUNT(*) FROM achievements a WHERE a.game_id=g.game_id "
+        "AND a.source='steam' AND a.is_demo=0) "
         "AS achievement_total, "
         "(SELECT COUNT(*) FROM achievement_unlocks u "
         "JOIN achievements a ON a.achievement_id=u.achievement_id "
-        "WHERE a.game_id=g.game_id) AS achievements_unlocked, "
+        "WHERE a.game_id=g.game_id AND a.source='steam' AND a.is_demo=0) "
+        "AS achievements_unlocked, "
         "(SELECT COUNT(*) FROM items i WHERE i.game_id=g.game_id) AS item_total, "
         "(SELECT COALESCE(SUM(i.quantity_owned >= i.target_quantity), 0) "
         "FROM items i WHERE i.game_id=g.game_id) AS items_completed, "
@@ -1012,6 +902,7 @@ def get_earned_achievements_by_game(database_path=None):
             "a.title, a.description, a.source, u.unlocked_at FROM achievement_unlocks u "
             "JOIN achievements a ON a.achievement_id=u.achievement_id "
             "JOIN games g ON g.game_id=a.game_id "
+            "WHERE a.source='steam' AND a.is_demo=0 "
             "ORDER BY g.title COLLATE NOCASE, u.unlocked_at DESC, "
             "a.title COLLATE NOCASE"
         ).fetchall()
@@ -1058,12 +949,36 @@ def create_game(values, database_path=None):
     sql = (
         "INSERT INTO games "
         "(title, genre_id, platform_id, developer, publisher, release_year, "
-        "description, status, rating, playtime_minutes, review, cover_image, is_favourite) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+        "description, status, rating, playtime_minutes, review, cover_image, "
+        "is_favourite, ownership_status, installation_status, is_wishlisted) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
     )
     with get_connection(database_path) as connection:
         cursor = connection.execute(sql, values)
         return cursor.lastrowid
+
+
+def update_game(game_id, values, database_path=None):
+    (
+        title, genre_id, platform_id, developer, publisher, release_year,
+        description, status, rating, playtime_minutes, _review, cover_image,
+        is_favourite, ownership_status, installation_status, is_wishlisted,
+    ) = values
+    with get_connection(database_path) as connection:
+        cursor = connection.execute(
+            "UPDATE games SET title=?, genre_id=?, platform_id=?, developer=?, "
+            "publisher=?, release_year=?, description=?, status=?, rating=?, "
+            "playtime_minutes=?, cover_image=?, is_favourite=?, ownership_status=?, "
+            "installation_status=?, is_wishlisted=?, "
+            "updated_at=strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE game_id=?",
+            (
+                title, genre_id, platform_id, developer, publisher, release_year,
+                description, status, rating, playtime_minutes, cover_image,
+                is_favourite, ownership_status, installation_status,
+                is_wishlisted, game_id,
+            ),
+        )
+        return cursor.rowcount
 
 
 def delete_game(game_id, database_path=None):
@@ -1354,9 +1269,11 @@ def get_dashboard(database_path=None):
         ).fetchall()
         playing = list_games(database_path, status="Playing")[:6] if False else connection.execute(
             "SELECT g.*, ge.name AS genre_name, p.name AS platform_name, "
-            "(SELECT COUNT(*) FROM achievements a WHERE a.game_id=g.game_id) AS achievement_total, "
+            "(SELECT COUNT(*) FROM achievements a WHERE a.game_id=g.game_id "
+            "AND a.source='steam' AND a.is_demo=0) AS achievement_total, "
             "(SELECT COUNT(*) FROM achievements a JOIN achievement_unlocks u "
-            "ON u.achievement_id=a.achievement_id WHERE a.game_id=g.game_id) AS achievements_unlocked "
+            "ON u.achievement_id=a.achievement_id WHERE a.game_id=g.game_id "
+            "AND a.source='steam' AND a.is_demo=0) AS achievements_unlocked "
             "FROM games g JOIN genres ge ON ge.genre_id=g.genre_id "
             "JOIN platforms p ON p.platform_id=g.platform_id "
             "WHERE g.status='Playing' ORDER BY g.updated_at DESC LIMIT 6"
@@ -1364,7 +1281,8 @@ def get_dashboard(database_path=None):
         achievement_totals = connection.execute(
             "SELECT COUNT(a.achievement_id) AS total, COUNT(u.achievement_id) AS unlocked "
             "FROM achievements a LEFT JOIN achievement_unlocks u "
-            "ON u.achievement_id=a.achievement_id"
+            "ON u.achievement_id=a.achievement_id "
+            "WHERE a.source='steam' AND a.is_demo=0"
         ).fetchone()
         recent_achievements = connection.execute(
             "SELECT a.title, a.is_demo, a.source, u.unlocked_at, "
@@ -1372,6 +1290,7 @@ def get_dashboard(database_path=None):
             "FROM achievement_unlocks u JOIN achievements a "
             "ON a.achievement_id=u.achievement_id "
             "JOIN games g ON g.game_id=a.game_id "
+            "WHERE a.source='steam' AND a.is_demo=0 "
             "ORDER BY u.unlocked_at DESC LIMIT 5"
         ).fetchall()
         favourites = connection.execute(

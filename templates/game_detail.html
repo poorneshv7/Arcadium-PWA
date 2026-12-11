@@ -10,6 +10,7 @@
     <p class="eyebrow">{{ game.genre_name }} · {{ game.platform_name }}</p>
     <h1>{{ game.title }}</h1>
     <div class="detail-actions">
+      <a class="button" href="{{ url_for('game_edit', game_id=game.game_id) }}">{{ icon('pencil') }} Edit game</a>
       <form method="post" action="{{ url_for('game_favourite', game_id=game.game_id) }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="hidden" name="next" value="{{ url_for('game_detail', game_id=game.game_id) }}">
@@ -32,6 +33,9 @@
           <tr><th scope="row"><span class="game-info-label game-info-label--platform">{{ icon('gamepad-2') }}Platform</span></th><td>{{ game.platform_name }}</td></tr>
           <tr><th scope="row"><span class="game-info-label game-info-label--year">{{ icon('activity') }}Release year</span></th><td>{{ game.release_year or 'Not recorded' }}</td></tr>
           <tr><th scope="row"><span class="game-info-label game-info-label--status">{{ icon('circle-check') }}Status</span></th><td>{{ game.status }}</td></tr>
+          <tr><th scope="row"><span class="game-info-label game-info-label--ownership">{{ icon('circle-check') }}Ownership</span></th><td>{{ 'Owned' if game.ownership_status == 'owned' else 'Not owned' if game.ownership_status == 'not-owned' else 'Not recorded' }}</td></tr>
+          <tr><th scope="row"><span class="game-info-label game-info-label--installation">{{ icon('download') }}Installation</span></th><td>{{ 'Installed' if game.installation_status == 'installed' else 'Not installed' if game.installation_status == 'not-installed' else 'Not recorded' }} <small>(recorded manually)</small></td></tr>
+          <tr><th scope="row"><span class="game-info-label game-info-label--wishlist">{{ icon('bookmark') }}Wishlist</span></th><td>{{ 'Wishlisted' if game.is_wishlisted else 'Not wishlisted' }}</td></tr>
           <tr><th scope="row"><span class="game-info-label game-info-label--rating">{{ icon('star') }}Personal rating</span></th><td>{% if game.rating is not none %}{{ '%.1f'|format(game.rating) }}/10{% else %}Not rated{% endif %}</td></tr>
           <tr><th scope="row"><span class="game-info-label game-info-label--playtime">{{ icon('clock') }}Playtime</span></th><td>{{ (game.playtime_minutes // 60) }}h {{ game.playtime_minutes % 60 }}m</td></tr>
           <tr><th scope="row"><span class="game-info-label game-info-label--favourite">{{ icon('heart') }}Favourite</span></th><td>{{ 'Yes' if game.is_favourite else 'No' }}</td></tr>
@@ -131,8 +135,8 @@
 
     <section class="detail-section achievement-tracking" aria-labelledby="achievement-heading">
       <div class="section-heading">
-        <div><h2 id="achievement-heading">Achievement tracking</h2><p class="muted">Only official achievements synced from a supported platform are shown.</p></div>
-        <strong>{{ achievements|selectattr('unlocked_at')|list|length }}/{{ achievements|length }} unlocked</strong>
+        <div><h2 id="achievement-heading">Achievement tracking</h2><p class="muted">Verified achievements come from an official Steam sync. Sample examples are clearly identified and never counted as earned.</p></div>
+        <strong>{{ achievement_unlocked }}/{{ achievement_total }} verified Steam achievements unlocked</strong>
       </div>
       {% if game.steam_app_id %}
       {% if steam_id_configured and steam_api_key_configured %}
@@ -144,8 +148,8 @@
       <p class="muted">Connect Steam in <a href="{{ url_for('settings') }}">Settings</a> to sync achievements.</p>
       {% endif %}
       {% endif %}
-      {% if achievement_activity %}
       <h3>Achievement activity log</h3>
+      {% if achievement_activity %}
       <ul class="achievement-tracking-list achievement-activity-list">
         {% for achievement in achievement_activity %}
         <li class="tracked-achievement">
@@ -158,7 +162,7 @@
         {% endfor %}
       </ul>
       {% else %}
-      <p class="muted">No achievement activity recorded for this game yet.</p>
+      <p class="muted">No verified Steam achievement activity has been synced for this game.</p>
       {% endif %}
       {% if achievements %}
       <h3>Tracked achievements</h3>
@@ -175,7 +179,24 @@
         {% endfor %}
       </ul>
       {% else %}
-      <p class="muted">No achievements are recorded for this game yet.</p>
+      <p class="muted">No verified Steam achievements are recorded for this game yet.</p>
+      {% endif %}
+      {% if sample_achievements %}
+      <section class="sample-achievement-section" aria-labelledby="sample-achievements-heading">
+        <h3 id="sample-achievements-heading">Unverified sample achievements</h3>
+        <p class="muted">Illustrative examples only. These are not verified official achievements and do not represent activity by this player.</p>
+        <ul class="achievement-tracking-list">
+          {% for achievement in sample_achievements %}
+          <li class="tracked-achievement">
+            <div class="tracked-achievement__copy">
+              <strong>{{ achievement.title }}</strong>
+              {% if achievement.description %}<p>{{ achievement.description }}</p>{% endif %}
+              <small>Sample · Not verified by Steam</small>
+            </div>
+          </li>
+          {% endfor %}
+        </ul>
+      </section>
       {% endif %}
       <section class="arcadium-achievement-section" aria-labelledby="arcadium-achievements-heading">
         <div class="section-heading">

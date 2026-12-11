@@ -33,8 +33,13 @@
   <a class="{{ 'active' if request.endpoint == 'index' }}" href="{{ url_for('index') }}">{{ icon('layout-dashboard') }}<span>Overview</span></a>
   <a class="{{ 'active' if request.endpoint == 'achievements_page' }}" href="{{ url_for('achievements_page') }}">{{ icon('trophy') }}<span>Achievements</span></a>
   <a class="{{ 'active' if request.endpoint == 'leaderboard_page' }}" href="{{ url_for('leaderboard_page') }}">{{ icon('users') }}<span>Leaderboard</span></a>
-  <a class="{{ 'active' if request.endpoint == 'statistics_page' }}" href="{{ url_for('statistics_page') }}">{{ icon('chart-no-axes-combined') }}<span>Statistics</span></a>
   <a class="{{ 'active' if request.endpoint in ('library', 'game_detail', 'game_new') }}" href="{{ url_for('library') }}">{{ icon('library') }}<span>Library</span></a>
-  <a class="{{ 'active' if request.args.get('favourites') == '1' }}" href="{{ url_for('library', favourites='1') }}">{{ icon('heart') }}<span>Favourites</span></a>
-  <a class="{{ 'active' if request.endpoint in ('settings', 'data_manager_page', 'data_export') }}" href="{{ url_for('settings') }}">{{ icon('settings') }}<span>Settings</span></a>
+  <button class="mobile-more-trigger {{ 'active' if request.endpoint == 'statistics_page' or request.args.get('favourites') == '1' or request.endpoint in ('settings', 'data_manager_page', 'data_export') }}" id="mobile-more-trigger" type="button" aria-expanded="false" aria-controls="mobile-more-menu">
+    {{ icon('layers') }}<span>More</span>
+  </button>
 </nav>
+<div class="mobile-more-menu" id="mobile-more-menu" aria-label="More destinations" hidden>
+  <a href="{{ url_for('statistics_page') }}" class="{{ 'active' if request.endpoint == 'statistics_page' }}">{{ icon('chart-no-axes-combined') }}<span>Statistics</span></a>
+  <a href="{{ url_for('library', favourites='1') }}" class="{{ 'active' if request.args.get('favourites') == '1' }}">{{ icon('heart') }}<span>Favourites</span></a>
+  <a href="{{ url_for('settings') }}" class="{{ 'active' if request.endpoint in ('settings', 'data_manager_page', 'data_export') }}">{{ icon('settings') }}<span>Settings</span></a>
+</div>
